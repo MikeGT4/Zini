@@ -4,6 +4,8 @@
 
 ![Zini acecha un ovillo en Windows y en el Dock del Mac](assets/readme-demo-es.gif)
 
+https://github.com/user-attachments/assets/a162a636-9304-47fc-8449-2574b98e41bb
+
 Un gato siamés que vive en tu barra de tareas o en tu Dock, en Windows y en el Mac.
 
 Zini camina, persigue el puntero, juega con un ovillo o un ratoncito, pide comida y duerme cuando el ratón descansa.

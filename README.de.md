@@ -4,6 +4,8 @@
 
 ![Zini pirscht sich auf der Windows-Taskleiste und auf dem Dock eines Mac an ein Wollknäuel heran](assets/readme-demo-de.gif)
 
+https://github.com/user-attachments/assets/b591675d-86d2-47aa-a606-9850b85e68f9
+
 Eine Siamkatze, die auf deiner Taskleiste oder deinem Dock wohnt, unter Windows und auf dem Mac.
 
 Zini läuft, jagt deinen Mauszeiger, spielt mit einem Wollknäuel oder einer kleinen Maus, bettelt um Futter und schläft, wenn die Maus ruht.

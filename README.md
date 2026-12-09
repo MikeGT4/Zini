@@ -4,6 +4,8 @@
 
 ![Zini stalks a ball of yarn on the Windows taskbar and on the Mac Dock](assets/readme-demo-en.gif)
 
+https://github.com/user-attachments/assets/a19f3be7-b0af-4b71-902e-3d4d94bb7831
+
 A Siamese cat who lives on your taskbar or your Dock, on Windows and on the Mac.
 
 He walks, chases your pointer, plays with yarn or a little mouse, begs for food and naps when the mouse rests.
