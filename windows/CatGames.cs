@@ -10,7 +10,7 @@ sealed partial class CatWindow
     const int Swat = 15, CrouchRun = 16, RunPounce = 17, Sneak = 18, MouseRun = 19;
     const double ChaseMin = 4, ChaseMax = 8, ChasePauseMin = 180, ChasePauseMax = 300;
     const int CrouchEnd = 17;
-    const double SwatHitFrame = 25, SwatReach = 100, SwatMin = 12, YarnIdleLimit = 20;
+    const double SwatHitFrame = 25, SwatReach = 120, SwatMin = 52, Paws = 82, StepLength = 51, YarnIdleLimit = 20;
 
     Toy toy;
     readonly Playtime playtime = new Playtime();
@@ -19,7 +19,7 @@ sealed partial class CatWindow
     int hitsLeft, approachTries;
     bool mouseFled, pouncedOnToy, swatDone;
     double leapDistance = PounceDistance;
-    const double LandBefore = 55;
+    const double LandBefore = Paws;
 
     bool IsCrouching() { return current.Clip == Pounce && current.Hold; }
 
@@ -204,14 +204,14 @@ sealed partial class CatWindow
         }
     }
 
-    const double StalkFrom = 330, StalkStop = 260, SneakStop = 150, MouseFleeDistance = 260, MouseChaseLimit = 12;
+    const double StalkFrom = 560, StalkStop = 300, SneakStop = 180, MouseFleeDistance = 260, MouseChaseLimit = 12;
 
     List<Segment> StalkSequence(Toy t)
     {
         int facing = t.X >= x ? 1 : -1;
         double distance = Math.Abs(t.X - x);
         bool crouching = IsCrouching();
-        if (distance < 110 && !crouching)
+        if (distance < 95 && !crouching)
         {
             pouncedOnToy = true;
             return ApproachSequence(hitsLeft <= 1);
@@ -219,7 +219,7 @@ sealed partial class CatWindow
         List<Segment> l = new List<Segment>();
         if (distance > StalkFrom && !crouching)
         {
-            l.AddRange(GoShort(Walk, t.X - facing * StalkStop));
+            l.AddRange(GoShort(distance > 900 ? Trot : Walk, t.X - facing * StalkStop));
             Segment stop = HoldStanding(0.2);
             stop.ApproachEnd = true;
             l.Add(stop);
@@ -245,20 +245,31 @@ sealed partial class CatWindow
         if (toy == null) { l.Add(HoldStanding(0.5)); return l; }
         if (!pouncedOnToy) return StalkSequence(toy);
         int facing = toy.X >= x ? 1 : -1;
-        double spot = toy.X - facing * 55;
+        double spot = toy.X - facing * Paws;
         double distance = Math.Abs(spot - x);
+        double reach = Math.Abs(toy.X - x);
+        if (!IsCrouching() && reach > SwatMin + 4 && reach < SwatReach - 4)
+        {
+            Segment stop = HoldStanding(0.25);
+            stop.ApproachEnd = true;
+            return new List<Segment> { Facing(HoldStanding(0.3), facing), stop };
+        }
         if (IsCrouching())
         {
             Segment run = Whole(CrouchRun, Pose.Standing); run.Facing = facing; run.Moving = true;
             l.Add(run);
             l.AddRange(Tail(GoShort(Trot, spot)));
         }
-        else if (distance > 120) l.AddRange(GoShort(distance > 400 ? Trot : Walk, spot));
-        else if (distance > 15)
+        else if (distance > 230) l.AddRange(GoShort(distance > 400 ? Trot : Walk, spot));
+        else if (distance > 25)
         {
-            List<Segment> walk = Go(Walk, spot);
-            l.Add(walk[0]);
-            l.Add(walk[2]);
+            int steps = Math.Max(1, (int)Math.Round(distance / StepLength));
+            for (int k = 0; k < steps; k++)
+            {
+                List<Segment> walk = Go(Walk, spot);
+                l.Add(walk[0]);
+                l.Add(walk[2]);
+            }
         }
         else l.Add(Facing(HoldStanding(0.3), facing));
         Segment end = HoldStanding(0.25);
@@ -272,7 +283,7 @@ sealed partial class CatWindow
         Toy t = toy;
         if (t == null || t.Kind != ToyKind.Yarn || (t.State != ToyState.Resting && t.State != ToyState.Rolling)) return;
         double ahead = (t.X - x) * Dir();
-        if (ahead <= (current.HitsOnLanding ? 10 : -10) || ahead >= SwatReach + 20 || Math.Abs(t.Y - y) >= 2) return;
+        if (ahead <= (current.HitsOnLanding ? 45 : 40) || ahead >= SwatReach + 20 || Math.Abs(t.Y - y) >= 2) return;
         pouncedOnToy = true;
         hitsLeft--;
         approachTries = 0;

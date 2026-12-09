@@ -13,8 +13,8 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Zini")]
 [assembly: AssemblyCompany("Digitalroots")]
 [assembly: AssemblyCopyright("© 2026 Mike Pollow, Digitalroots")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.1.1.0")]
+[assembly: AssemblyFileVersion("1.1.1.0")]
 
 sealed class Tray : IDisposable
 {
@@ -158,7 +158,7 @@ sealed class Tray : IDisposable
         }
     }
 
-    void InstallUpdate()
+    public void InstallUpdate()
     {
         if (installing) return;
         installing = true;
@@ -171,7 +171,8 @@ sealed class Tray : IDisposable
             try
             {
                 ReleaseInfo r = UpdateCheck.FetchLatest();
-                if (r == null || r.Url == null || r.Sha256 == null || !UpdateCheck.IsNewer(UpdateCheck.Current, r.Tag)) error = "release";
+                if (r != null && !UpdateCheck.IsNewer(UpdateCheck.Current, r.Tag)) error = "";
+                else if (r == null || r.Url == null || r.Sha256 == null) error = "release";
                 else
                 {
                     using (System.Net.WebClient web = new System.Net.WebClient())
@@ -198,6 +199,7 @@ sealed class Tray : IDisposable
             quit();
             return;
         }
+        if (error.Length == 0) { ShowUpdate(null); return; }
         ShowUpdate(settings.LatestSeen);
         icon.ShowBalloonTip(8000, "Zini", L10n.UpdateFailed, ToolTipIcon.Warning);
         try { Process.Start(UpdateCheck.ReleasesPage); } catch (Exception) { }

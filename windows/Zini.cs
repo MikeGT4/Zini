@@ -18,17 +18,19 @@ static class Program
     const string MutexName = "Local\\ZiniTaskbarCat";
     const string QuitEventName = "Local\\ZiniTaskbarCatQuit";
     public const string ToggleEventName = "Local\\ZiniTaskbarCatToggle";
+    public const string UpdateEventName = "Local\\ZiniTaskbarCatUpdate";
 
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
 
     [STAThread]
     static int Main(string[] args)
     {
-        bool toggle = false, off = false, probe = false, probeDrop = false, probePlay = false, afterUpdate = false;
+        bool toggle = false, off = false, probe = false, probeDrop = false, probePlay = false, afterUpdate = false, update = false;
         foreach (string a in args)
         {
             string s = a.ToLowerInvariant();
             if (s.Contains("after-update")) { afterUpdate = true; continue; }
+            if (s.Contains("update")) { update = true; continue; }
             if (s.Contains("probe-play")) probePlay = true;
             else if (s.Contains("probe-drop")) probeDrop = true;
             else if (s.Contains("probe")) probe = true;
@@ -48,7 +50,7 @@ static class Program
         {
             if (!created)
             {
-                try { using (EventWaitHandle e = EventWaitHandle.OpenExisting(off ? QuitEventName : ToggleEventName)) e.Set(); } catch (Exception) { }
+                try { using (EventWaitHandle e = EventWaitHandle.OpenExisting(off ? QuitEventName : update ? UpdateEventName : ToggleEventName)) e.Set(); } catch (Exception) { }
                 return 0;
             }
             if (off) return 0;
@@ -106,6 +108,7 @@ sealed partial class CatWindow : Form
     const double JumpOffSpeed = 150, EdgeRefresh = 0.1;
 
     readonly EventWaitHandle quit, toggleEvent;
+    readonly EventWaitHandle updateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Program.UpdateEventName);
     Settings settings;
     Tray tray;
     bool enabled = true;
@@ -275,6 +278,7 @@ sealed partial class CatWindow : Form
             if (tray != null) tray.SetEnabled(!enabled);
             else SetEnabled(!enabled);
         }
+        if (updateEvent.WaitOne(0) && tray != null) tray.InstallUpdate();
         if (!enabled) return;
         double now = Now();
         double dt = Math.Min(0.1, now - lastTime);

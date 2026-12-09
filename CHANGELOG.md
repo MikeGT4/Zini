@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+Zini now keeps the ball of yarn in front of his paws instead of stepping over it, and he turns around when it lies right behind him.
+
 ## 1.1.0
 
 Zini now plays: a ball of yarn rolls in or falls down now and then, and he stalks it, pounces and bats it around, while a little mouse scurries past and always gets away. He chases a nearby pointer, no longer hops when he sits down, and a dot on the icon now means one click installs a new version.
