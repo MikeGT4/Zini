@@ -2,7 +2,7 @@
 
 [Deutsch](README.de.md) · [Español](README.es.md)
 
-![Zini stalks a ball of yarn on the Dock of a Mac](assets/readme-demo-en.gif)
+![Zini stalks a ball of yarn on the Windows taskbar and on the Mac Dock](assets/readme-demo-en.gif)
 
 A Siamese cat who lives on your taskbar or your Dock, on Windows and on the Mac.
 
