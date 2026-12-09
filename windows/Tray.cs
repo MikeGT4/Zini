@@ -13,8 +13,8 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Zini")]
 [assembly: AssemblyCompany("Digitalroots")]
 [assembly: AssemblyCopyright("© 2026 Mike Pollow, Digitalroots")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.2.1.0")]
+[assembly: AssemblyFileVersion("1.2.1.0")]
 
 sealed class Tray : IDisposable
 {
