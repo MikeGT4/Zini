@@ -2,7 +2,7 @@
 
 [Deutsch](README.de.md) · [Español](README.es.md)
 
-![Zini, a Siamese cat, walks along the Dock of a MacBook and sits down](assets/readme-demo-en.gif)
+![Zini stalks a ball of yarn on the Dock of a Mac](assets/readme-demo-en.gif)
 
 A Siamese cat who lives on your taskbar or your Dock, on Windows and on the Mac.
 

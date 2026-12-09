@@ -2,7 +2,7 @@
 
 [English](README.md) · [Deutsch](README.de.md)
 
-![Zini, un gato siamés, camina por el Dock de un MacBook y se sienta](assets/readme-demo-es.gif)
+![Zini acecha un ovillo de lana en el Dock de un Mac](assets/readme-demo-es.gif)
 
 Un gato siamés que vive en tu barra de tareas o en tu Dock, en Windows y en el Mac.
 

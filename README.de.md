@@ -2,7 +2,7 @@
 
 [English](README.md) · [Español](README.es.md)
 
-![Zini, eine Siamkatze, läuft über das Dock eines MacBook und setzt sich](assets/readme-demo-de.gif)
+![Zini, eine Siamkatze, pirscht sich auf dem Dock eines Mac an ein Wollknäuel heran und springt darauf](assets/readme-demo-de.gif)
 
 Eine Siamkatze, die auf deiner Taskleiste oder deinem Dock wohnt, unter Windows und auf dem Mac.
 
