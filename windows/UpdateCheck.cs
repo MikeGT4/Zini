@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 
 static class UpdateCheck
 {
-    public const string Current = "1.2.1";
+    public const string Current = "1.2.2";
     public const string LatestApi = "https://api.github.com/repos/MikeGT4/Zini/releases/latest";
     public const string OldName = "Zini.old.exe";
 

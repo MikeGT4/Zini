@@ -81,8 +81,9 @@ sealed class ToyWindow : Form
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             float cx = Box / 2f;
             if (toy.State != ToyState.Falling)
+            if (toy.Kind != ToyKind.Bowl)
             {
-                float sw = toy.Kind == ToyKind.Yarn ? 22 : toy.Kind == ToyKind.Bowl ? 34 : 26;
+                float sw = toy.Kind == ToyKind.Yarn ? 22 : 26;
                 using (Brush shadow = new SolidBrush(Color.FromArgb(72, 0, 0, 0))) g.FillEllipse(shadow, cx - sw / 2, Ground - 3, sw, 6);
             }
             if (toy.Kind == ToyKind.Yarn && yarn != null)
@@ -92,7 +93,7 @@ sealed class ToyWindow : Form
                 g.DrawImage(yarn, -yarn.Width / 2f, -yarn.Height / 2f, yarn.Width, yarn.Height);
                 g.ResetTransform();
             }
-            else if (toy.Kind == ToyKind.Bowl && bowl != null) g.DrawImage(bowl, cx - bowl.Width / 2f, Ground - bowl.Height + 2, bowl.Width, bowl.Height);
+            else if (toy.Kind == ToyKind.Bowl && bowl != null) g.DrawImage(bowl, cx - bowl.Width / 2f, Ground - bowl.Height + 1, bowl.Width, bowl.Height);
             else if (toy.Kind == ToyKind.Mouse && mouseFrames.Length > 0)
             {
                 int from = Math.Max(0, ClipData.LoopFrom[19]), to = Math.Max(from + 1, ClipData.LoopTo[19]);

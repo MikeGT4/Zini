@@ -21,6 +21,7 @@ sealed class Toy
     public double X, Y, Vx, Vy, Angle, RestingTime;
     public Floor Floor;
     public ToyState State;
+    public bool Hidden;
 
     public Toy(ToyKind kind, double x, Floor floor, Rectangle workArea)
     {

@@ -19,6 +19,7 @@ static class Program
     const string QuitEventName = "Local\\ZiniTaskbarCatQuit";
     public const string ToggleEventName = "Local\\ZiniTaskbarCatToggle";
     public const string UpdateEventName = "Local\\ZiniTaskbarCatUpdate";
+    public static bool ProbeFilm;
 
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
 
@@ -33,6 +34,7 @@ static class Program
             if (s.Contains("install")) { install = true; continue; }
             if (s.Contains("after-update")) { afterUpdate = true; continue; }
             if (s.Contains("update")) { update = true; continue; }
+            if (s.Contains("probe-film")) { ProbeFilm = true; continue; }
             if (s.Contains("probe-play")) probePlay = true;
             else if (s.Contains("probe-drop")) probeDrop = true;
             else if (s.Contains("probe")) probe = true;
@@ -64,7 +66,7 @@ static class Program
             }
             if (off) return 0;
             SetProcessDPIAware();
-            if (!probe && !probeDrop && !probePlay && SetupAndRestart(install)) return 0;
+            if (!probe && !probeDrop && !probePlay && !ProbeFilm && SetupAndRestart(install)) return 0;
             using (EventWaitHandle quit = new EventWaitHandle(false, EventResetMode.ManualReset, QuitEventName))
             using (EventWaitHandle toggleEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ToggleEventName))
             {
@@ -348,6 +350,7 @@ sealed partial class CatWindow : Form
         huntPause -= dt;
         gameMouse = mouse;
         if (probePlay) ProbePlay();
+        if (Program.ProbeFilm) ProbeFilm();
 
         if (pressed && mode != Mode.Held && Drag.IsDrag(downPoint, Cursor.Position)) StartHold();
 
@@ -365,7 +368,7 @@ sealed partial class CatWindow : Form
         TickToy(dt);
         Advance(dt);
         Render(now);
-        toyWindow.Show(toy, dt, mouse);
+        toyWindow.Show(toy != null && toy.Hidden ? null : toy, dt, mouse);
         if (probeDrop) ProbeRecord(now);
     }
 
@@ -571,6 +574,7 @@ sealed partial class CatWindow : Form
         pounceDone = 0;
         leapDistance = current.HitsOnLanding ? LandingLeap() : PounceDistance;
         if (current.Clip == Beg && previousClip != Beg && Now() - lastMeow >= MeowPause) { lastMeow = Now(); PlayMeow(); }
+        if (toy != null && toy.Kind == ToyKind.Bowl) toy.Hidden = current.Clip == Eat;
         if (current.PlacesBowl) toy = new Toy(ToyKind.Bowl, x + (facingRight ? 1 : -1) * BowlAhead, floor, workArea);
         swatDone = false;
         if (!double.IsNaN(current.TargetX)) current.TargetX = Math.Max(SpanLeft(), Math.Min(SpanRight(), current.TargetX));

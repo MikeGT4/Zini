@@ -9,7 +9,7 @@ sealed partial class CatWindow
 {
     const int Swat = 15, CrouchRun = 16, RunPounce = 17, Sneak = 18, MouseRun = 19, Beg = 20, Eat = 21;
     const int BegRounds = 3;
-    const double BowlAhead = 72;
+    const double BowlAhead = 73;
     bool fed;
     const double ChaseMin = 4, ChaseMax = 8, ChasePauseMin = 180, ChasePauseMax = 300;
     const int CrouchEnd = 17;
@@ -447,4 +447,32 @@ sealed partial class CatWindow
     }
 
     int playedIndex;
+
+    System.IO.StreamWriter filmTrace;
+
+    void ProbeFilm()
+    {
+        string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "zini-probe");
+        if (filmTrace == null)
+        {
+            System.IO.Directory.CreateDirectory(dir);
+            filmTrace = new System.IO.StreamWriter(new System.IO.FileStream(System.IO.Path.Combine(dir, "film.txt"), System.IO.FileMode.Create, System.IO.FileAccess.Write, System.IO.FileShare.ReadWrite));
+            filmTrace.AutoFlush = true;
+        }
+        string order = System.IO.Path.Combine(dir, "cmd.txt");
+        if (System.IO.File.Exists(order) && mode == Mode.OnFloor)
+        {
+            string word = "";
+            try { word = System.IO.File.ReadAllText(order).Trim(); System.IO.File.Delete(order); } catch (Exception) { }
+            Game? wanted = word == "yarn" ? Game.YarnRollIn : word == "found" ? Game.YarnFound : word == "drop" ? Game.YarnDrop : word == "mouse" ? Game.Mouse : word == "feed" ? Game.Feed : (Game?)null;
+            if (wanted != null)
+            {
+                if (game != null) AbortGame();
+                if (game != null) EndGame();
+                StartGame(wanted.Value);
+            }
+            else if (word == "nap") Replace(FallAsleepSequence());
+        }
+        filmTrace.WriteLine((int)x + "\t" + (int)y + "\t" + ClipData.Names[current.Clip] + "\t" + mode + "\t" + (game.HasValue ? game.Value.ToString() : "-") + "\t" + (current.Asleep ? 1 : 0) + "\t" + (facingRight ? 1 : 0));
+    }
 }
