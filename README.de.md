@@ -16,7 +16,7 @@ Setz ihn auf ein Fenster, und er spaziert auf der Oberkante entlang und springt 
 
 Windows 10 und 11: [Zini.exe](https://github.com/MikeGT4/Zini/releases/latest/download/Zini.exe), das sich auf Wunsch ins Startmenü einträgt.
 
-macOS 13 oder neuer: [Zini-macOS.zip](https://github.com/MikeGT4/Zini/releases/latest/download/Zini-macOS.zip), danach Zini in den Ordner Programme ziehen.
+Auf dem Mac kommt Zini über den Mac App Store.
 
 Ein Symbol neben der Uhr oder in der Menüleiste schaltet ihn an und aus. Einmal am Tag fragt er bei GitHub nach einer neuen Version und sendet sonst nichts ([PRIVACY.md](PRIVACY.md)), und ein Punkt am Symbol heißt, dass ein Klick sie installiert.
 
