@@ -3,11 +3,11 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 
-enum ToyKind { Yarn, Mouse }
+enum ToyKind { Yarn, Mouse, Bowl }
 
 enum ToyState { Rolling, Resting, Falling, Running, Gone }
 
-enum Game { YarnRollIn, YarnFound, YarnDrop, Mouse }
+enum Game { YarnRollIn, YarnFound, YarnDrop, Mouse, Feed }
 
 sealed class Toy
 {
@@ -123,7 +123,7 @@ sealed class Toy
 
 sealed class Playtime
 {
-    public const double IntervalMin = 900, IntervalMax = 1800;
+    public const double IntervalMin = 600, IntervalMax = 1200, FirstMin = 120, FirstMax = 240;
     public double NextAt;
 
     public void Schedule(double now, Random random) { NextAt = now + IntervalMin + random.NextDouble() * (IntervalMax - IntervalMin); }

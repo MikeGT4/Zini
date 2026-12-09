@@ -11,6 +11,8 @@ sealed class Settings
     public bool StartWithWindows;
     public DateTime LastUpdateCheck = DateTime.MinValue;
     public string LatestSeen = "";
+    public bool InstallDeclined;
+    public bool Sound = true;
 
     public static string DefaultPath
     {
@@ -33,6 +35,8 @@ sealed class Settings
         DateTime t;
         if (values.TryGetValue("last_update_check", out v) && DateTime.TryParse(v, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out t)) s.LastUpdateCheck = t;
         if (values.TryGetValue("latest_seen", out v)) s.LatestSeen = v;
+        if (values.TryGetValue("install_declined", out v)) s.InstallDeclined = v == "1";
+        if (values.TryGetValue("sound", out v)) s.Sound = v == "1";
         return s;
     }
 
@@ -44,7 +48,9 @@ sealed class Settings
             "enabled=" + (Enabled ? "1" : "0"),
             "start_with_windows=" + (StartWithWindows ? "1" : "0"),
             "last_update_check=" + LastUpdateCheck.ToString("o", CultureInfo.InvariantCulture),
-            "latest_seen=" + LatestSeen
+            "latest_seen=" + LatestSeen,
+            "install_declined=" + (InstallDeclined ? "1" : "0"),
+            "sound=" + (Sound ? "1" : "0")
         }, new UTF8Encoding(false));
     }
 }

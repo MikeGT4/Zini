@@ -7,7 +7,10 @@ enum GamePhase { None, Arriving, Approaching, Leaving, MouseChase }
 
 sealed partial class CatWindow
 {
-    const int Swat = 15, CrouchRun = 16, RunPounce = 17, Sneak = 18, MouseRun = 19;
+    const int Swat = 15, CrouchRun = 16, RunPounce = 17, Sneak = 18, MouseRun = 19, Beg = 20, Eat = 21;
+    const int BegRounds = 3;
+    const double BowlAhead = 72;
+    bool fed;
     const double ChaseMin = 4, ChaseMax = 8, ChasePauseMin = 180, ChasePauseMax = 300;
     const int CrouchEnd = 17;
     const double SwatHitFrame = 25, SwatReach = 120, SwatMin = 52, Paws = 82, StepLength = 51, YarnIdleLimit = 20;
@@ -102,7 +105,17 @@ sealed partial class CatWindow
     {
         if (game == null)
         {
-            if (playtime.Due(Now()) && IsFree() && !current.Asleep && mode == Mode.OnFloor) StartGame(Playtime.Pick(random));
+            if (playtime.Due(Now()) && IsFree() && !current.Asleep && mode == Mode.OnFloor) StartGame(NextGame());
+            return;
+        }
+        if (game.Value == Game.Feed)
+        {
+            if (!current.Feed && pending == null) { EndGame(); return; }
+            if (current.Clip == Beg && !fed && Hovering())
+            {
+                fed = true;
+                Defer(FeedSequence);
+            }
             return;
         }
         Toy t = toy;
@@ -143,9 +156,29 @@ sealed partial class CatWindow
         }
     }
 
+    Game? lastGame;
+
+    Game NextGame()
+    {
+        Game pick = Playtime.Pick(random);
+        if (lastGame == null) return pick;
+        if (lastGame.Value == Game.Mouse) return Game.Feed;
+        if (lastGame.Value != Game.Feed) return Game.Mouse;
+        return pick == Game.Mouse ? (Game)random.Next(3) : pick;
+    }
+
+    public void PlayNow()
+    {
+        if (game != null || mode != Mode.OnFloor || !enabled) return;
+        playtime.NextAt = Now();
+        if (current.Asleep) Replace(new Segment[] { Whole(WakeUp, Pose.Standing), HoldStanding(0.5) });
+        else if (pose == Pose.Sitting && current.Hold) Replace(new Segment[] { Whole(StandUp, Pose.Standing), HoldStanding(0.3) });
+    }
+
     void StartGame(Game g)
     {
         game = g;
+        lastGame = g;
         Game picked = g;
         double dropX = double.NaN;
         if (picked == Game.YarnDrop)
@@ -159,7 +192,13 @@ sealed partial class CatWindow
             }
             if (double.IsNaN(dropX)) picked = Game.YarnFound;
         }
-        if (picked == Game.YarnRollIn)
+        if (picked == Game.Feed)
+        {
+            fed = false;
+            gamePhase = GamePhase.None;
+            Defer(BegSequence);
+        }
+        else if (picked == Game.YarnRollIn)
         {
             bool fromLeft = x - FloorLeft() > FloorRight() - x;
             double start = floor.IsBar ? (fromLeft ? workArea.Left - 40 : workArea.Right + 40) : (fromLeft ? FloorLeft() + 22 : FloorRight() - 22);
@@ -321,6 +360,29 @@ sealed partial class CatWindow
 
     bool ToyChaseOver() { return segmentTime >= current.Duration || toy == null || toy.State == ToyState.Gone || x <= SpanLeft() + 1 || x >= SpanRight() - 1; }
 
+    bool Hovering()
+    {
+        return Math.Abs(gameMouse.X - x) < 80 && gameMouse.Y > y - 115 && gameMouse.Y < y + 15;
+    }
+
+    Segment Marked(Segment s) { s.Feed = true; return s; }
+
+    List<Segment> BegSequence()
+    {
+        List<Segment> l = new List<Segment>();
+        if (pose == Pose.Standing) l.Add(Marked(Whole(SitDown, Pose.Sitting)));
+        for (int i = 0; i < BegRounds; i++) l.Add(Marked(Whole(Beg, Pose.Sitting)));
+        l.Add(Marked(Whole(StandUp, Pose.Standing)));
+        return l;
+    }
+
+    List<Segment> FeedSequence()
+    {
+        Segment serve = Marked(HoldStanding(0.5));
+        serve.PlacesBowl = true;
+        return new List<Segment> { Marked(Whole(StandUp, Pose.Standing)), serve, Marked(Whole(Eat, Pose.Standing)), Marked(Whole(Eat, Pose.Standing)), Marked(HoldStanding(0.8)) };
+    }
+
     void ClickToy(Point p)
     {
         Toy t = toy;
@@ -339,6 +401,7 @@ sealed partial class CatWindow
 
     void AbortGame()
     {
+        if (game != null && game.Value == Game.Feed) { EndGame(); return; }
         if (toy == null) return;
         if (toy.Kind == ToyKind.Yarn) SendAway(toy);
         gamePhase = GamePhase.Leaving;
@@ -353,6 +416,7 @@ sealed partial class CatWindow
         approachTries = 0;
         mouseFled = false;
         pouncedOnToy = false;
+        fed = false;
         playtime.Schedule(Now(), random);
     }
 }

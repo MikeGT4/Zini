@@ -6,13 +6,13 @@
 
 Un gato siamés que vive en tu barra de tareas o en tu Dock, en Windows y en el Mac.
 
-Zini camina, persigue el puntero, juega de vez en cuando con un ovillo de lana o un ratoncito y duerme cuando el ratón descansa.
+Zini camina, persigue el puntero, juega con un ovillo o un ratoncito, pide comida y duerme cuando el ratón descansa.
 
-Puedes soltarlo sobre una ventana, donde pasea por el borde superior y luego vuelve a bajar.
+Suéltalo sobre una ventana y pasea por el borde superior hasta que vuelve a bajar.
 
 ## Descarga
 
-Windows 10 y 11: [Zini.exe](https://github.com/MikeGT4/Zini/releases/latest/download/Zini.exe)
+Windows 10 y 11: [Zini.exe](https://github.com/MikeGT4/Zini/releases/latest/download/Zini.exe), que se añade al menú Inicio si quieres.
 
 macOS 13 o posterior: [Zini-macOS.zip](https://github.com/MikeGT4/Zini/releases/latest/download/Zini-macOS.zip), luego mover Zini a Aplicaciones.
 

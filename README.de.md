@@ -6,13 +6,13 @@
 
 Eine Siamkatze, die auf deiner Taskleiste oder deinem Dock wohnt, unter Windows und auf dem Mac.
 
-Zini läuft, jagt deinen Mauszeiger, spielt ab und zu mit einem Wollknäuel oder einer kleinen Maus und schläft, wenn die Maus ruht.
+Zini läuft, jagt deinen Mauszeiger, spielt mit einem Wollknäuel oder einer kleinen Maus, bettelt um Futter und schläft, wenn die Maus ruht.
 
-Du kannst ihn hochheben und auf ein Fenster setzen, wo er auf der Oberkante entlangspaziert und später wieder hinunterspringt.
+Setz ihn auf ein Fenster, und er spaziert auf der Oberkante entlang und springt wieder hinunter.
 
 ## Download
 
-Windows 10 und 11: [Zini.exe](https://github.com/MikeGT4/Zini/releases/latest/download/Zini.exe)
+Windows 10 und 11: [Zini.exe](https://github.com/MikeGT4/Zini/releases/latest/download/Zini.exe), das sich auf Wunsch ins Startmenü einträgt.
 
 macOS 13 oder neuer: [Zini-macOS.zip](https://github.com/MikeGT4/Zini/releases/latest/download/Zini-macOS.zip), danach Zini in den Ordner Programme ziehen.
 

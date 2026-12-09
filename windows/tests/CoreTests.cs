@@ -105,6 +105,7 @@ static class CoreTests
         SettingsTests.Run(Check);
         ToyTests.Run(Check);
         UpdateTests.Run(Check);
+        InstallerTests.Run(Check);
         Console.WriteLine(passed + " passed, " + failed + " failed");
         return failed;
     }

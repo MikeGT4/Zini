@@ -25,10 +25,12 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
-        bool toggle = false, off = false, probe = false, probeDrop = false, probePlay = false, afterUpdate = false, update = false;
+        bool toggle = false, off = false, probe = false, probeDrop = false, probePlay = false, afterUpdate = false, update = false, uninstall = false, install = false;
         foreach (string a in args)
         {
             string s = a.ToLowerInvariant();
+            if (s.Contains("uninstall")) { uninstall = true; continue; }
+            if (s.Contains("install")) { install = true; continue; }
             if (s.Contains("after-update")) { afterUpdate = true; continue; }
             if (s.Contains("update")) { update = true; continue; }
             if (s.Contains("probe-play")) probePlay = true;
@@ -36,6 +38,13 @@ static class Program
             else if (s.Contains("probe")) probe = true;
             if (s.Contains("toggle")) toggle = true;
             if (s.Contains("off")) off = true;
+        }
+        if (uninstall)
+        {
+            try { using (EventWaitHandle e = EventWaitHandle.OpenExisting(QuitEventName)) e.Set(); } catch (Exception) { }
+            Thread.Sleep(1500);
+            Installer.Uninstall();
+            return 0;
         }
         bool created;
         Mutex m = new Mutex(true, MutexName, out created);
@@ -45,7 +54,7 @@ static class Program
             Thread.Sleep(200);
             m = new Mutex(true, MutexName, out created);
         }
-        UpdateCheck.RemoveOld(Application.ExecutablePath);
+        for (int i = 0; i < (afterUpdate ? 20 : 1) && !UpdateCheck.RemoveOld(Application.ExecutablePath); i++) Thread.Sleep(150);
         using (m)
         {
             if (!created)
@@ -54,15 +63,35 @@ static class Program
                 return 0;
             }
             if (off) return 0;
+            SetProcessDPIAware();
+            if (!probe && !probeDrop && !probePlay && SetupAndRestart(install)) return 0;
             using (EventWaitHandle quit = new EventWaitHandle(false, EventResetMode.ManualReset, QuitEventName))
             using (EventWaitHandle toggleEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ToggleEventName))
             {
-                SetProcessDPIAware();
                 Application.EnableVisualStyles();
                 Application.Run(new CatWindow(quit, toggleEvent, probe, probeDrop, probePlay, toggle));
             }
         }
         return 0;
+    }
+
+    static bool SetupAndRestart(bool silent)
+    {
+        string exe = Application.ExecutablePath;
+        if (Installer.IsInstalledPath(exe)) { Installer.EnsureRegistered(); return false; }
+        Settings s = Settings.Load(Settings.DefaultPath);
+        if (s.InstallDeclined && !silent) return false;
+        Application.EnableVisualStyles();
+        if (!silent && MessageBox.Show(L10n.InstallQuestion, "Zini", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+        {
+            s.InstallDeclined = true;
+            try { s.Save(Settings.DefaultPath); } catch (Exception) { }
+            return false;
+        }
+        string error = Installer.Install(exe);
+        if (error != null) { MessageBox.Show(error, "Zini", MessageBoxButtons.OK, MessageBoxIcon.Warning); return false; }
+        Process.Start(Installer.Target, "/after-update");
+        return true;
     }
 }
 
@@ -96,6 +125,8 @@ sealed class Segment
     public bool FollowsToy;
     public bool HitsOnLanding;
     public bool StopsShort;
+    public bool Feed;
+    public bool PlacesBowl;
     public bool ApproachEnd;
 }
 
@@ -117,7 +148,9 @@ sealed partial class CatWindow : Form
     readonly Queue<Segment> plan = new Queue<Segment>();
     readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
     readonly Stopwatch clock = Stopwatch.StartNew();
-    SoundPlayer hiss;
+    SoundPlayer hiss, meow;
+    double lastMeow = -MeowPause;
+    const double MeowPause = 600;
 
     Bitmap canvas;
     int canvasWidth, canvasHeight, anchorX, anchorY, footRoom;
@@ -175,13 +208,20 @@ sealed partial class CatWindow : Form
             hiss.Load();
         }
         catch (Exception) { hiss = null; }
+        try
+        {
+            meow = new SoundPlayer(Assembly.GetExecutingAssembly().GetManifestResourceStream("meow.wav"));
+            meow.Load();
+        }
+        catch (Exception) { meow = null; }
         current = HoldStanding(1.5);
-        playtime.Schedule(0, random);
+        playtime.NextAt = Playtime.FirstMin + random.NextDouble() * (Playtime.FirstMax - Playtime.FirstMin);
         toyWindow = new ToyWindow(clips[MouseRun]);
         toyWindow.Clicked = ClickToy;
         if (probe)
         {
             hiss = null;
+            meow = null;
             x = workArea.Left + 600;
             pose = Pose.Sleeping;
             Replace(new Segment[] { Sleeping() });
@@ -196,7 +236,7 @@ sealed partial class CatWindow : Form
             settings = Settings.Load(Settings.DefaultPath);
             if (startEnabled) settings.Enabled = true;
             enabled = settings.Enabled;
-            tray = new Tray(settings, SetEnabled, delegate { quit.Set(); });
+            tray = new Tray(settings, SetEnabled, delegate { quit.Set(); }, PlayNow);
         }
         timer.Interval = 33;
         timer.Tick += delegate { Tick(); };
@@ -504,8 +544,13 @@ sealed partial class CatWindow : Form
         NextSegment();
     }
 
+    bool SoundOn() { return settings == null || settings.Sound; }
+
+    void PlayMeow() { if (meow != null && SoundOn()) meow.Play(); }
+
     void NextSegment()
     {
+        int previousClip = current != null ? current.Clip : -1;
         if (current != null) pose = current.EndPose;
         if (pending != null && current != null && current.Loop)
         {
@@ -525,6 +570,8 @@ sealed partial class CatWindow : Form
         lapDone = false;
         pounceDone = 0;
         leapDistance = current.HitsOnLanding ? LandingLeap() : PounceDistance;
+        if (current.Clip == Beg && previousClip != Beg && Now() - lastMeow >= MeowPause) { lastMeow = Now(); PlayMeow(); }
+        if (current.PlacesBowl) toy = new Toy(ToyKind.Bowl, x + (facingRight ? 1 : -1) * BowlAhead, floor, workArea);
         swatDone = false;
         if (!double.IsNaN(current.TargetX)) current.TargetX = Math.Max(SpanLeft(), Math.Min(SpanRight(), current.TargetX));
         if (current.Facing != 0) facingRight = current.Facing > 0;
@@ -656,9 +703,9 @@ sealed partial class CatWindow : Form
         if (pose == Pose.Sitting) { plan.Enqueue(Whole(StandUp, Pose.Standing)); plan.Enqueue(HoldStanding(0.6)); return; }
         if (!floor.IsBar && (Now() >= edgeLeaveAt || SpanRight() - SpanLeft() < 60)) { Enqueue(LeaveEdgeSequence()); return; }
         int w = random.Next(100);
-        if (w < 58) Enqueue(Go(Walk, PickTarget(300, 1800)));
+        if (w < 72) Enqueue(Go(Walk, PickTarget(300, 1800)));
         else if (w < 80) Enqueue(Go(Trot, PickTarget(600, 2200)));
-        else if (w < 89)
+        else if (w < 92)
         {
             plan.Enqueue(Whole(SitDown, Pose.Sitting));
             plan.Enqueue(HoldSitting(2 + random.Next(3)));
@@ -669,13 +716,13 @@ sealed partial class CatWindow : Form
             }
             plan.Enqueue(Whole(StandUp, Pose.Standing));
         }
-        else if (w < 95) plan.Enqueue(HoldStanding(1 + random.NextDouble() * 1.5));
+        else if (w < 98) plan.Enqueue(HoldStanding(1 + random.NextDouble() * 1.5));
         else
         {
             plan.Enqueue(Whole(Pounce, Pose.Standing));
             plan.Enqueue(HoldStanding(1));
         }
-        if (w >= 89 && w < 95 && random.Next(2) == 0) facingRight = !facingRight;
+        if (w >= 92 && w < 98 && random.Next(2) == 0) facingRight = !facingRight;
     }
 
     void Clicked()
@@ -683,7 +730,7 @@ sealed partial class CatWindow : Form
         if (mode != Mode.OnFloor || current.Clip == Startle) return;
         if (current.Asleep || current.Clip == FallAsleep)
         {
-            if (hiss != null) hiss.Play();
+            if (hiss != null && SoundOn()) hiss.Play();
             huntPause = Math.Max(huntPause, 30);
             mouseIdle = 0;
             Segment startle = Whole(Startle, Pose.Standing);
@@ -701,6 +748,7 @@ sealed partial class CatWindow : Form
         {
             bubbleText = "Meow?";
             bubbleUntil = Now() + 2.2;
+            PlayMeow();
         }
     }
 

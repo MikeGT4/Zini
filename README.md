@@ -6,13 +6,13 @@
 
 A Siamese cat who lives on your taskbar or your Dock, on Windows and on the Mac.
 
-He walks, chases your mouse pointer, plays with a ball of yarn or a little mouse now and then and naps when the mouse rests.
+He walks, chases your pointer, plays with yarn or a little mouse, begs for food and naps when the mouse rests.
 
-You can pick him up and drop him onto a window, where he strolls along the top edge and later jumps back down.
+Drop him onto a window, and he strolls along its top edge and jumps back down.
 
 ## Download
 
-Windows 10 and 11: [Zini.exe](https://github.com/MikeGT4/Zini/releases/latest/download/Zini.exe)
+Windows 10 and 11: [Zini.exe](https://github.com/MikeGT4/Zini/releases/latest/download/Zini.exe), which offers to add itself to the Start menu.
 
 macOS 13 or later: [Zini-macOS.zip](https://github.com/MikeGT4/Zini/releases/latest/download/Zini-macOS.zip), then move Zini to Applications.
 

@@ -13,15 +13,15 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Zini")]
 [assembly: AssemblyCompany("Digitalroots")]
 [assembly: AssemblyCopyright("© 2026 Mike Pollow, Digitalroots")]
-[assembly: AssemblyVersion("1.1.1.0")]
-[assembly: AssemblyFileVersion("1.1.1.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 sealed class Tray : IDisposable
 {
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
     readonly NotifyIcon icon = new NotifyIcon();
-    readonly ToolStripMenuItem toggleItem, startItem, updateItem;
+    readonly ToolStripMenuItem toggleItem, startItem, updateItem, soundItem;
     readonly ToolStripSeparator updateSeparator = new ToolStripSeparator();
     readonly Settings settings;
     readonly Action<bool> setEnabled;
@@ -31,7 +31,7 @@ sealed class Tray : IDisposable
     readonly Action quit;
     bool installing;
 
-    public Tray(Settings settings, Action<bool> setEnabled, Action quit)
+    public Tray(Settings settings, Action<bool> setEnabled, Action quit, Action play)
     {
         this.settings = settings;
         this.setEnabled = setEnabled;
@@ -42,7 +42,11 @@ sealed class Tray : IDisposable
         updateItem = new ToolStripMenuItem("", null, delegate { InstallUpdate(); });
         ContextMenuStrip menu = new ContextMenuStrip();
         menu.Items.Add(toggleItem);
+        menu.Items.Add(new ToolStripMenuItem(L10n.Play, null, delegate { play(); }));
+        soundItem = new ToolStripMenuItem(L10n.Sound, null, delegate { settings.Sound = !settings.Sound; Save(); Refresh(); });
+        menu.Items.Add(soundItem);
         menu.Items.Add(startItem);
+        menu.Items.Add(new ToolStripMenuItem(L10n.CheckForUpdates, null, delegate { CheckForUpdate(true); }));
         menu.Items.Add(updateSeparator);
         menu.Items.Add(updateItem);
         menu.Items.Add(new ToolStripSeparator());
@@ -76,6 +80,7 @@ sealed class Tray : IDisposable
     {
         toggleItem.Text = settings.Enabled ? L10n.TurnOff : L10n.TurnOn;
         startItem.Checked = settings.StartWithWindows;
+        soundItem.Checked = settings.Sound;
         icon.Text = settings.Enabled ? "Zini" : L10n.Off;
     }
 
@@ -109,23 +114,26 @@ sealed class Tray : IDisposable
         try { settings.Save(Settings.DefaultPath); } catch (Exception) { }
     }
 
-    void CheckForUpdate()
+    void CheckForUpdate() { CheckForUpdate(false); }
+
+    void CheckForUpdate(bool manual)
     {
-        if ((DateTime.UtcNow - settings.LastUpdateCheck).TotalHours < 24) return;
+        if (!manual && (DateTime.UtcNow - settings.LastUpdateCheck).TotalHours < 24) return;
         settings.LastUpdateCheck = DateTime.UtcNow;
         Save();
         ThreadPool.QueueUserWorkItem(delegate
         {
             string tag = UpdateCheck.FetchLatestTag();
-            if (tag != null) ui.Post(delegate { UpdateFound(tag); }, null);
+            if (tag != null) ui.Post(delegate { UpdateFound(tag, manual); }, null);
         });
     }
 
-    void UpdateFound(string tag)
+    void UpdateFound(string tag, bool manual)
     {
         bool newer = UpdateCheck.IsNewer(UpdateCheck.Current, tag);
         ShowUpdate(newer ? tag : null);
-        if (newer && tag != settings.LatestSeen)
+        if (!newer && manual) icon.ShowBalloonTip(5000, "Zini", L10n.UpToDate, ToolTipIcon.Info);
+        if (newer && (manual || tag != settings.LatestSeen))
             icon.ShowBalloonTip(8000, L10n.NewVersionTitle(tag), L10n.NewVersionText, ToolTipIcon.Info);
         settings.LatestSeen = tag;
         Save();

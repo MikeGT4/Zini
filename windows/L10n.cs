@@ -18,6 +18,11 @@ static class L10n
     public static string TurnOff { get { return T("Turn Zini off", "Zini ausschalten", "Desactivar Zini"); } }
     public static string TurnOn { get { return T("Turn Zini on", "Zini einschalten", "Activar Zini"); } }
     public static string StartWithWindows { get { return T("Start with Windows", "Mit Windows starten", "Iniciar con Windows"); } }
+    public static string Sound { get { return T("Sound", "Ton", "Sonido"); } }
+    public static string CheckForUpdates { get { return T("Check for updates", "Nach Updates suchen", "Buscar actualizaciones"); } }
+    public static string UpToDate { get { return T("Zini is up to date.", "Zini ist aktuell.", "Zini está actualizado."); } }
+    public static string Play { get { return T("Play now", "Jetzt spielen", "Jugar ahora"); } }
+    public static string InstallQuestion { get { return T("Install Zini? He is copied to your programs folder and added to the Start menu, from where you can pin him to the taskbar. Choose No to just run him from here.", "Zini installieren? Er wird in deinen Programme-Ordner kopiert und ins Startmenü eingetragen, von dort kannst du ihn an die Taskleiste anheften. Mit Nein läuft er einfach von hier.", "¿Instalar Zini? Se copia a tu carpeta de programas y se añade al menú Inicio, desde donde puedes anclarlo a la barra de tareas. Con No se ejecuta simplemente desde aquí."); } }
     public static string Quit { get { return T("Quit", "Beenden", "Salir"); } }
     public static string Off { get { return T("Zini (off)", "Zini (aus)", "Zini (desactivado)"); } }
     public static string UpdateAvailable(string tag) { return T("Update available (" + tag + ")", "Update verfügbar (" + tag + ")", "Actualización disponible (" + tag + ")"); }

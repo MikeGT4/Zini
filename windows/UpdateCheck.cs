@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 
 static class UpdateCheck
 {
-    public const string Current = "1.1.1";
+    public const string Current = "1.2.0";
     public const string LatestApi = "https://api.github.com/repos/MikeGT4/Zini/releases/latest";
     public const string OldName = "Zini.old.exe";
 
@@ -102,9 +102,15 @@ static class UpdateCheck
         }
     }
 
-    public static void RemoveOld(string target)
+    public static bool RemoveOld(string target)
     {
-        try { string old = Path.Combine(Path.GetDirectoryName(target), OldName); if (File.Exists(old)) File.Delete(old); } catch (Exception) { }
+        try
+        {
+            string old = Path.Combine(Path.GetDirectoryName(target), OldName);
+            if (File.Exists(old)) File.Delete(old);
+            return true;
+        }
+        catch (Exception) { return false; }
     }
 }
 
