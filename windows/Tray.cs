@@ -2,6 +2,8 @@
 using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
 using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
@@ -11,8 +13,8 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Zini")]
 [assembly: AssemblyCompany("Digitalroots")]
 [assembly: AssemblyCopyright("© 2026 Mike Pollow, Digitalroots")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 sealed class Tray : IDisposable
 {
@@ -25,15 +27,19 @@ sealed class Tray : IDisposable
     readonly Action<bool> setEnabled;
     readonly SynchronizationContext ui;
     readonly System.Windows.Forms.Timer updateTimer = new System.Windows.Forms.Timer();
+    readonly Icon plainIcon, badgeIcon;
+    readonly Action quit;
+    bool installing;
 
     public Tray(Settings settings, Action<bool> setEnabled, Action quit)
     {
         this.settings = settings;
         this.setEnabled = setEnabled;
+        this.quit = quit;
         ui = SynchronizationContext.Current;
         toggleItem = new ToolStripMenuItem("", null, delegate { SetEnabled(!settings.Enabled); });
         startItem = new ToolStripMenuItem(L10n.StartWithWindows, null, delegate { SetStartWithWindows(!settings.StartWithWindows); });
-        updateItem = new ToolStripMenuItem("", null, delegate { Process.Start(UpdateCheck.ReleasesPage); });
+        updateItem = new ToolStripMenuItem("", null, delegate { InstallUpdate(); });
         ContextMenuStrip menu = new ContextMenuStrip();
         menu.Items.Add(toggleItem);
         menu.Items.Add(startItem);
@@ -42,10 +48,12 @@ sealed class Tray : IDisposable
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem(L10n.Quit, null, delegate { quit(); }));
         icon.ContextMenuStrip = menu;
-        icon.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        plainIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        badgeIcon = WithBadge(plainIcon);
+        icon.Icon = plainIcon;
         icon.Text = "Zini";
         icon.MouseClick += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) SetEnabled(!settings.Enabled); };
-        icon.BalloonTipClicked += delegate { Process.Start(UpdateCheck.ReleasesPage); };
+        icon.BalloonTipClicked += delegate { InstallUpdate(); };
         ShowUpdate(UpdateCheck.IsNewer(UpdateCheck.Current, settings.LatestSeen) ? settings.LatestSeen : null);
         SyncStartWithWindows();
         Refresh();
@@ -126,7 +134,73 @@ sealed class Tray : IDisposable
     void ShowUpdate(string tag)
     {
         updateItem.Visible = updateSeparator.Visible = tag != null;
-        if (tag != null) updateItem.Text = L10n.UpdateAvailable(tag);
+        if (tag != null) updateItem.Text = L10n.InstallUpdate(tag);
+        icon.Icon = tag != null ? badgeIcon : plainIcon;
+    }
+
+    static Icon WithBadge(Icon source)
+    {
+        Size size = SystemInformation.SmallIconSize;
+        using (Bitmap bmp = new Bitmap(size.Width, size.Height))
+        {
+            using (Graphics g = Graphics.FromImage(bmp))
+            using (Icon sized = new Icon(source, size))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.DrawIcon(sized, new Rectangle(0, 0, size.Width, size.Height));
+                float d = size.Width * 0.5f;
+                RectangleF dot = new RectangleF(size.Width - d, size.Height - d, d, d);
+                using (Brush ring = new SolidBrush(Color.White)) g.FillEllipse(ring, dot);
+                dot.Inflate(-size.Width * 0.07f, -size.Width * 0.07f);
+                using (Brush fill = new SolidBrush(Color.FromArgb(230, 132, 93))) g.FillEllipse(fill, dot);
+            }
+            return Icon.FromHandle(bmp.GetHicon());
+        }
+    }
+
+    void InstallUpdate()
+    {
+        if (installing) return;
+        installing = true;
+        updateItem.Text = L10n.Updating;
+        string target = Application.ExecutablePath;
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            string error = null;
+            string fresh = Path.Combine(Path.GetDirectoryName(target), "Zini.new.exe");
+            try
+            {
+                ReleaseInfo r = UpdateCheck.FetchLatest();
+                if (r == null || r.Url == null || r.Sha256 == null || !UpdateCheck.IsNewer(UpdateCheck.Current, r.Tag)) error = "release";
+                else
+                {
+                    using (System.Net.WebClient web = new System.Net.WebClient())
+                    {
+                        web.Headers.Add("User-Agent", "Zini");
+                        web.DownloadFile(r.Url, fresh);
+                    }
+                    if (!UpdateCheck.Sha256Matches(fresh, r.Sha256)) error = "checksum";
+                    else error = UpdateCheck.Install(fresh, target);
+                }
+            }
+            catch (Exception e) { error = e.Message; }
+            try { if (File.Exists(fresh)) File.Delete(fresh); } catch (Exception) { }
+            ui.Post(delegate { UpdateDone(error, target); }, null);
+        });
+    }
+
+    void UpdateDone(string error, string target)
+    {
+        installing = false;
+        if (error == null)
+        {
+            Process.Start(target, "/after-update");
+            quit();
+            return;
+        }
+        ShowUpdate(settings.LatestSeen);
+        icon.ShowBalloonTip(8000, "Zini", L10n.UpdateFailed, ToolTipIcon.Warning);
+        try { Process.Start(UpdateCheck.ReleasesPage); } catch (Exception) { }
     }
 
     public void Dispose()

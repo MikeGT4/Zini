@@ -6,18 +6,16 @@
 
 Eine Siamkatze, die auf deiner Taskleiste oder deinem Dock wohnt, unter Windows und auf dem Mac.
 
-Zini läuft, putzt sich, jagt deinen Mauszeiger und schläft, wenn die Maus ruht.
+Zini läuft, jagt deinen Mauszeiger, spielt ab und zu mit einem Wollknäuel oder einer kleinen Maus und schläft, wenn die Maus ruht.
 
-Du kannst ihn mit der Maus hochheben und auf ein Fenster setzen, wo er auf der Oberkante landet, daran entlangspaziert und später wieder hinunterspringt.
+Du kannst ihn hochheben und auf ein Fenster setzen, wo er auf der Oberkante entlangspaziert und später wieder hinunterspringt.
 
 ## Download
 
-Windows 10 und 11: [Zini.exe](https://github.com/MikeGT4/Zini/releases/latest/download/Zini.exe) laden und starten.
+Windows 10 und 11: [Zini.exe](https://github.com/MikeGT4/Zini/releases/latest/download/Zini.exe)
 
-macOS 13 oder neuer: [Zini-macOS.zip](https://github.com/MikeGT4/Zini/releases/latest/download/Zini-macOS.zip) laden, entpacken und Zini in den Ordner Programme ziehen.
+macOS 13 oder neuer: [Zini-macOS.zip](https://github.com/MikeGT4/Zini/releases/latest/download/Zini-macOS.zip), danach Zini in den Ordner Programme ziehen.
 
-Ein Symbol neben der Uhr oder in der Menüleiste schaltet Zini an und aus, und sein Menü spricht Deutsch, Englisch und Spanisch.
-
-Zini fragt einmal am Tag bei GitHub nach einer neuen Version und sendet sonst nichts ([PRIVACY.md](PRIVACY.md)).
+Ein Symbol neben der Uhr oder in der Menüleiste schaltet ihn an und aus. Einmal am Tag fragt er bei GitHub nach einer neuen Version und sendet sonst nichts ([PRIVACY.md](PRIVACY.md)), und ein Punkt am Symbol heißt, dass ein Klick sie installiert.
 
 MIT, © 2026 Mike Pollow, [Digitalroots](https://www.digitalroots.de/)

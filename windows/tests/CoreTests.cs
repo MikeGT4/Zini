@@ -103,6 +103,8 @@ static class CoreTests
         PhysicsTerminalVelocity();
         DragThreshold();
         SettingsTests.Run(Check);
+        ToyTests.Run(Check);
+        UpdateTests.Run(Check);
         Console.WriteLine(passed + " passed, " + failed + " failed");
         return failed;
     }

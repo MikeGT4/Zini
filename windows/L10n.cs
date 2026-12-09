@@ -22,5 +22,8 @@ static class L10n
     public static string Off { get { return T("Zini (off)", "Zini (aus)", "Zini (desactivado)"); } }
     public static string UpdateAvailable(string tag) { return T("Update available (" + tag + ")", "Update verfügbar (" + tag + ")", "Actualización disponible (" + tag + ")"); }
     public static string NewVersionTitle(string tag) { return T("Zini " + tag + " is available", "Zini " + tag + " ist da", "Zini " + tag + " ya está disponible"); }
-    public static string NewVersionText { get { return T("Click to open the download page.", "Klicke, um die Download-Seite zu öffnen.", "Haz clic para abrir la página de descarga."); } }
+    public static string InstallUpdate(string tag) { return T("Install update " + tag, "Update " + tag + " installieren", "Instalar actualización " + tag); }
+    public static string Updating { get { return T("Updating Zini…", "Zini wird aktualisiert…", "Actualizando Zini…"); } }
+    public static string UpdateFailed { get { return T("The update did not work. The download page opens instead.", "Das Update hat nicht geklappt. Die Download-Seite öffnet sich.", "La actualización no ha funcionado. Se abre la página de descarga."); } }
+    public static string NewVersionText { get { return T("Click here to install it.", "Klicke hier, um es zu installieren.", "Haz clic aquí para instalarla."); } }
 }

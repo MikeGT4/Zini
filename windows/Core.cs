@@ -82,6 +82,14 @@ static class Floors
         }
         return best ?? new Floor { IsBar = true, Y = workArea.Bottom, X = x };
     }
+
+    public static bool Supports(Floor f, double x, List<Edge> edges)
+    {
+        if (f.IsBar) return true;
+        foreach (Edge e in edges)
+            if (e.Window == f.Edge.Window && e.Y == f.Y && x >= e.Left + EdgeFoothold / 2 && x <= e.Right - EdgeFoothold / 2) return true;
+        return false;
+    }
 }
 
 static class Physics

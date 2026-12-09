@@ -24,17 +24,27 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
-        bool toggle = false, off = false, probe = false, probeDrop = false;
+        bool toggle = false, off = false, probe = false, probeDrop = false, probePlay = false, afterUpdate = false;
         foreach (string a in args)
         {
             string s = a.ToLowerInvariant();
-            if (s.Contains("probe-drop")) probeDrop = true;
+            if (s.Contains("after-update")) { afterUpdate = true; continue; }
+            if (s.Contains("probe-play")) probePlay = true;
+            else if (s.Contains("probe-drop")) probeDrop = true;
             else if (s.Contains("probe")) probe = true;
             if (s.Contains("toggle")) toggle = true;
             if (s.Contains("off")) off = true;
         }
         bool created;
-        using (Mutex m = new Mutex(true, MutexName, out created))
+        Mutex m = new Mutex(true, MutexName, out created);
+        for (int i = 0; afterUpdate && !created && i < 50; i++)
+        {
+            m.Dispose();
+            Thread.Sleep(200);
+            m = new Mutex(true, MutexName, out created);
+        }
+        UpdateCheck.RemoveOld(Application.ExecutablePath);
+        using (m)
         {
             if (!created)
             {
@@ -47,7 +57,7 @@ static class Program
             {
                 SetProcessDPIAware();
                 Application.EnableVisualStyles();
-                Application.Run(new CatWindow(quit, toggleEvent, probe, probeDrop, toggle));
+                Application.Run(new CatWindow(quit, toggleEvent, probe, probeDrop, probePlay, toggle));
             }
         }
         return 0;
@@ -80,9 +90,14 @@ sealed class Segment
     public double BubbleDuration = 2.5;
     public Pose EndPose;
     public bool Moving;
+    public bool FollowsMouse;
+    public bool FollowsToy;
+    public bool HitsOnLanding;
+    public bool StopsShort;
+    public bool ApproachEnd;
 }
 
-sealed class CatWindow : Form
+sealed partial class CatWindow : Form
 {
     const int Walk = 0, Trot = 1, SitDown = 2, StandUp = 3, Groom = 4, FallAsleep = 5, WakeUp = 6, Startle = 7, Pounce = 8;
     const int Hang = 9, Release = 10, Fall = 11, Land = 12, JumpOff = 13;
@@ -105,7 +120,8 @@ sealed class CatWindow : Form
     int canvasWidth, canvasHeight, anchorX, anchorY, footRoom;
     Rectangle workArea;
     double x, y, vx, vy, lastTime, segmentTime, mouseIdle, huntPause = 20, checkTime = 99, edgeCheckTime = 99, sleepStart, bubbleUntil;
-    double edgeLeaveAt, swingAngle, swingSpeed, lastHeldX;
+    double edgeLeaveAt, swingAngle, swingSpeed, lastHeldX, pounceDone;
+    const double PounceDistance = 100, PounceTakeoff = 23, PounceLanding = 33;
     string bubbleText;
     bool facingRight = true, hidden, lapDone, pressed;
     Pose pose = Pose.Standing;
@@ -121,7 +137,7 @@ sealed class CatWindow : Form
     string lastKey = "";
     IntPtr memoryDc, currentBitmap, oldBitmap;
 
-    bool probeDrop;
+    bool probeDrop, probePlay;
     double probeStart;
     Point? probeCursor;
     Form probeWindow;
@@ -129,11 +145,12 @@ sealed class CatWindow : Form
     double probeShot;
     StreamWriter probeTrace;
 
-    public CatWindow(EventWaitHandle quit, EventWaitHandle toggleEvent, bool probe, bool probeDrop, bool startEnabled)
+    public CatWindow(EventWaitHandle quit, EventWaitHandle toggleEvent, bool probe, bool probeDrop, bool probePlay, bool startEnabled)
     {
         this.quit = quit;
         this.toggleEvent = toggleEvent;
         this.probeDrop = probeDrop;
+        this.probePlay = probePlay;
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
@@ -156,6 +173,9 @@ sealed class CatWindow : Form
         }
         catch (Exception) { hiss = null; }
         current = HoldStanding(1.5);
+        playtime.Schedule(0, random);
+        toyWindow = new ToyWindow(clips[MouseRun]);
+        toyWindow.Clicked = ClickToy;
         if (probe)
         {
             hiss = null;
@@ -168,7 +188,7 @@ sealed class CatWindow : Form
             click.Start();
         }
         if (probeDrop) StartProbeDrop();
-        if (!probe && !probeDrop)
+        if (!probe && !probeDrop && !probePlay)
         {
             settings = Settings.Load(Settings.DefaultPath);
             if (startEnabled) settings.Enabled = true;
@@ -210,10 +230,11 @@ sealed class CatWindow : Form
                     b.Right = atlas.Clone(new Rectangle(d[k], d[k + 1], b.W, b.H), PixelFormat.Format32bppArgb);
                     b.Left = (Bitmap)b.Right.Clone();
                     b.Left.RotateFlip(RotateFlipType.RotateNoneFlipX);
+                    frames[i] = b;
+                    if (c == MouseRun) continue;
                     half = Math.Max(half, Math.Max(-b.Dx, b.Dx + b.W));
                     high = Math.Max(high, -b.Dy);
                     low = Math.Max(low, b.Dy + b.H);
-                    frames[i] = b;
                 }
             }
             clips.Add(frames);
@@ -281,6 +302,8 @@ sealed class CatWindow : Form
         lastMouse = mouse;
         mouseIdle = mouseMoved ? 0 : mouseIdle + dt;
         huntPause -= dt;
+        gameMouse = mouse;
+        if (probePlay) ProbePlay();
 
         if (pressed && mode != Mode.Held && Drag.IsDrag(downPoint, Cursor.Position)) StartHold();
 
@@ -294,9 +317,11 @@ sealed class CatWindow : Form
 
         if (mode == Mode.Held) FollowCursor(mouse, dt);
         else if (mode == Mode.Falling) FallStepWith(dt);
-        else React(mouse, mouseMoved);
+        else { React(mouse, mouseMoved); UpdateGame(); }
+        TickToy(dt);
         Advance(dt);
         Render(now);
+        toyWindow.Show(toy, dt, mouse);
         if (probeDrop) ProbeRecord(now);
     }
 
@@ -350,6 +375,7 @@ sealed class CatWindow : Form
         swingAngle = swingSpeed = 0;
         lastHeldX = MousePoint().X;
         pending = null;
+        AbortGame();
         plan.Clear();
         plan.Enqueue(LoopOf(Hang, Pose.Airborne));
         current = null;
@@ -449,16 +475,14 @@ sealed class CatWindow : Form
             Defer(FallAsleepSequence);
             return;
         }
-        if (!floor.IsBar) return;
-        bool free = (current.Hold && pose == Pose.Standing) || IsWalking();
-        if (!free || huntPause > 0 || !mouseMoved) return;
+        if (game != null || !IsFree() || huntPause > 0 || !mouseMoved) return;
         double ground = y;
         double dx = mouse.X - x;
         if (mouse.Y > ground - 160 && mouse.Y < ground + 80 && Math.Abs(dx) > 90 && Math.Abs(dx) < 600)
         {
-            huntPause = 50 + random.Next(40);
+            huntPause = ChasePauseMin + random.NextDouble() * (ChasePauseMax - ChasePauseMin);
             int mx = mouse.X;
-            Defer(delegate { return HuntSequence(mx); });
+            Defer(delegate { return ChaseSequence(mx); });
         }
     }
 
@@ -495,6 +519,9 @@ sealed class CatWindow : Form
         current = plan.Dequeue();
         segmentTime = 0;
         lapDone = false;
+        pounceDone = 0;
+        leapDistance = current.HitsOnLanding ? LandingLeap() : PounceDistance;
+        swatDone = false;
         if (!double.IsNaN(current.TargetX)) current.TargetX = Math.Max(SpanLeft(), Math.Min(SpanRight(), current.TargetX));
         if (current.Facing != 0) facingRight = current.Facing > 0;
         if (current.Bubble != null) { bubbleText = current.Bubble; bubbleUntil = Now() + current.BubbleDuration; }
@@ -520,7 +547,7 @@ sealed class CatWindow : Form
             int length = current.To - current.From;
             int lap = frameIndex / length;
             if (lap > 0 && lap != (int)((segmentTime - dt) * fps) / length) lapDone = true;
-            bool arrived = double.IsNaN(current.TargetX) ? segmentTime >= current.Duration : TargetReached();
+            bool arrived = current.FollowsMouse ? ChaseOver() : current.FollowsToy ? ToyChaseOver() : double.IsNaN(current.TargetX) ? segmentTime >= current.Duration : TargetReached();
             done = lapDone && (arrived || pending != null);
             if (lapDone && !done) lapDone = false;
         }
@@ -534,17 +561,30 @@ sealed class CatWindow : Form
                 double share = Math.Min(1, segmentTime / Math.Max(0.05, SegmentLength(current)));
                 speed *= current.Ramp > 0 ? share : 1 - share;
             }
-            if (speed > 0) x += (facingRight ? 1 : -1) * speed * dt;
+            MoveSpecial(dt, fps, speed);
             if (current.Clip != JumpOff) x = Math.Max(SpanLeft(), Math.Min(SpanRight(), x));
             else x = Floors.ClampX(x, workArea);
         }
         if (done) NextSegment();
     }
 
+    static double PounceOffset(double frame)
+    {
+        double t = Math.Max(0, Math.Min(1, (frame - PounceTakeoff) / (PounceLanding - PounceTakeoff)));
+        return PounceDistance * t * t * (3 - 2 * t);
+    }
+
     bool TargetReached()
     {
-        double remaining = current.TargetX - x;
-        if (facingRight ? remaining <= 0 : remaining >= 0) return true;
+        double remaining = (current.TargetX - x) * (facingRight ? 1 : -1);
+        if (remaining <= 0) return true;
+        if (current.StopsShort)
+        {
+            double fps = ClipData.Fps[current.Clip];
+            double lap = (current.To - current.From) / fps * current.Speed;
+            double outro = (Count(current.Clip) - current.To) / fps * current.Speed / 2;
+            if (remaining <= lap + outro) return true;
+        }
         return x <= SpanLeft() + 1 || x >= SpanRight() - 1;
     }
 
@@ -585,19 +625,6 @@ sealed class CatWindow : Form
             l.Add(Whole(FallAsleep, Pose.Sleeping));
         }
         l.Add(Sleeping());
-        return l;
-    }
-
-    List<Segment> HuntSequence(int mouseX)
-    {
-        int direction = mouseX >= x ? 1 : -1;
-        List<Segment> l = new List<Segment>();
-        double target = mouseX - direction * 110;
-        if (Math.Abs(target - x) > 120) l.AddRange(Go(Trot, target));
-        Segment pounce = Whole(Pounce, Pose.Standing);
-        pounce.Facing = direction;
-        l.Add(pounce);
-        l.Add(HoldStanding(1.2));
         return l;
     }
 
