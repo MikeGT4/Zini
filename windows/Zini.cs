@@ -130,6 +130,9 @@ sealed class Segment
     public bool Feed;
     public bool PlacesBowl;
     public bool ApproachEnd;
+    public double Shift;
+    public bool SceneWait;
+    public bool Drowsy;
 }
 
 sealed partial class CatWindow : Form
@@ -203,7 +206,7 @@ sealed partial class CatWindow : Form
         lastMouse = Cursor.Position;
         Bounds = new Rectangle((int)x - anchorX, (int)y - anchorY, canvasWidth, canvasHeight);
         MouseDown += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) { pressed = true; downPoint = Cursor.Position; } };
-        MouseUp += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) MouseReleased(); };
+        MouseUp += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) MouseReleased(); else if (e.Button == MouseButtons.Right) OpenMenu(); };
         try
         {
             hiss = new SoundPlayer(Assembly.GetExecutingAssembly().GetManifestResourceStream("hiss.wav"));
@@ -218,7 +221,7 @@ sealed partial class CatWindow : Form
         catch (Exception) { meow = null; }
         current = HoldStanding(1.5);
         playtime.NextAt = Playtime.FirstMin + random.NextDouble() * (Playtime.FirstMax - Playtime.FirstMin);
-        toyWindow = new ToyWindow(clips[MouseRun]);
+        toyWindow = new ToyWindow(clips[MouseRun], clips[ButterflyFly]);
         toyWindow.Clicked = ClickToy;
         if (probe)
         {
@@ -238,7 +241,7 @@ sealed partial class CatWindow : Form
             settings = Settings.Load(Settings.DefaultPath);
             if (startEnabled) settings.Enabled = true;
             enabled = settings.Enabled;
-            tray = new Tray(settings, SetEnabled, delegate { quit.Set(); }, PlayNow);
+            tray = new Tray(settings, SetEnabled, delegate { quit.Set(); }, Choose, delegate { return LaserOn; }, delegate(Game g) { return enabled && CanStart(g) && !InBox() && current.Clip != JumpOff; });
         }
         timer.Interval = 33;
         timer.Tick += delegate { Tick(); };
@@ -276,7 +279,7 @@ sealed partial class CatWindow : Form
                     b.Left = (Bitmap)b.Right.Clone();
                     b.Left.RotateFlip(RotateFlipType.RotateNoneFlipX);
                     frames[i] = b;
-                    if (c == MouseRun) continue;
+                    if (c == MouseRun || c == ButterflyFly) continue;
                     half = Math.Max(half, Math.Max(-b.Dx, b.Dx + b.W));
                     high = Math.Max(high, -b.Dy);
                     low = Math.Max(low, b.Dy + b.H);
@@ -338,10 +341,10 @@ sealed partial class CatWindow : Form
                 hidden = fullscreen;
                 Native.ShowWindow(Handle, hidden ? 0 : 4);
             }
-            if (!hidden) Native.SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+            if (!hidden && !MenuOpen()) Native.SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
         }
         if (probeDrop) ProbeStep(now);
-        if (hidden) return;
+        if (hidden) { toyWindow.Show(null, 0, Point.Empty); return; }
 
         Point mouse = MousePoint();
         bool mouseMoved = Math.Abs(mouse.X - lastMouse.X) + Math.Abs(mouse.Y - lastMouse.Y) > 2;
@@ -349,6 +352,7 @@ sealed partial class CatWindow : Form
         mouseIdle = mouseMoved ? 0 : mouseIdle + dt;
         huntPause -= dt;
         gameMouse = mouse;
+        lastDt = dt;
         if (probePlay) ProbePlay();
         if (Program.ProbeFilm) ProbeFilm();
 
@@ -368,6 +372,7 @@ sealed partial class CatWindow : Form
         TickToy(dt);
         Advance(dt);
         Render(now);
+        toyWindow.KeepBelowMenu = MenuOpen();
         toyWindow.Show(toy != null && toy.Hidden ? null : toy, dt, mouse);
         if (probeDrop) ProbeRecord(now);
     }
@@ -380,6 +385,7 @@ sealed partial class CatWindow : Form
         {
             if (mode == Mode.Held) MouseReleased();
             Native.ShowWindow(Handle, 0);
+            toyWindow.Show(null, 0, Point.Empty);
         }
         else
         {
@@ -460,6 +466,7 @@ sealed partial class CatWindow : Form
 
     void SuddenFall()
     {
+        if (InScene() && stage != SceneStage.Leaving) LeaveScene();
         mode = Mode.Falling;
         vx = 0;
         vy = 0;
@@ -501,6 +508,7 @@ sealed partial class CatWindow : Form
             int i = windowHandles.IndexOf(target.Edge.Window);
             floorRect = i >= 0 ? windowRects[i] : Rectangle.Empty;
             edgeLeaveAt = Now() + (probeDrop && Now() - probeStart < 10 ? 0.5 : 20 + random.NextDouble() * 40);
+            cupAt = random.Next(10) < 6 ? Now() + 5 + random.NextDouble() * 6 : double.PositiveInfinity;
         }
         mouseIdle = 0;
         Replace(new Segment[] { Whole(Land, Pose.Standing), HoldStanding(0.8) });
@@ -517,7 +525,7 @@ sealed partial class CatWindow : Form
             return;
         }
         if (pending != null || current.Clip == JumpOff) return;
-        if (mouseIdle >= MouseIdleUntilSleep && current.Clip != FallAsleep)
+        if (mouseIdle >= MouseIdleUntilSleep && current.Clip != FallAsleep && !current.Drowsy && !InScene())
         {
             Defer(FallAsleepSequence);
             return;
@@ -575,10 +583,12 @@ sealed partial class CatWindow : Form
         leapDistance = current.HitsOnLanding ? LandingLeap() : PounceDistance;
         if (current.Clip == Beg && previousClip != Beg && Now() - lastMeow >= MeowPause) { lastMeow = Now(); PlayMeow(); }
         if (toy != null && toy.Kind == ToyKind.Bowl) toy.Hidden = current.Clip == Eat;
+        if (InScene() && toy != null) toy.Hidden = InBox() || current.Clip == Nose;
         if (current.PlacesBowl) toy = new Toy(ToyKind.Bowl, x + (facingRight ? 1 : -1) * BowlAhead, floor, workArea);
         swatDone = false;
         if (!double.IsNaN(current.TargetX)) current.TargetX = Math.Max(SpanLeft(), Math.Min(SpanRight(), current.TargetX));
         if (current.Facing != 0) facingRight = current.Facing > 0;
+        if (current.Shift != 0) x += Dir() * current.Shift;
         if (current.Bubble != null) { bubbleText = current.Bubble; bubbleUntil = Now() + current.BubbleDuration; }
         if (current.Asleep) sleepStart = Now();
         if (current.Clip == Fall && mode == Mode.OnFloor) BeginFallFromJump();
@@ -596,7 +606,7 @@ sealed partial class CatWindow : Form
         double fps = ClipData.Fps[current.Clip];
         int frameIndex = (int)(segmentTime * fps);
         bool done;
-        if (current.Hold) done = segmentTime >= current.Duration;
+        if (current.Hold) done = segmentTime >= (current.SceneWait && !ScenePlays() ? 0.5 : current.Duration);
         else if (current.Loop)
         {
             int length = current.To - current.From;
@@ -676,7 +686,7 @@ sealed partial class CatWindow : Form
         if (pose == Pose.Standing) l.Add(Whole(SitDown, Pose.Sitting));
         if (pose != Pose.Sleeping)
         {
-            l.Add(HoldSitting(1.5));
+            l.Add(new Segment { Clip = SitDown, From = Count(SitDown) - 1, To = Count(SitDown), Hold = true, Drowsy = true, Duration = 1.5, EndPose = Pose.Sitting });
             l.Add(Whole(FallAsleep, Pose.Sleeping));
         }
         l.Add(Sleeping());
@@ -705,7 +715,14 @@ sealed partial class CatWindow : Form
         if (pose == Pose.Airborne) { plan.Enqueue(LoopOf(Fall, Pose.Airborne)); return; }
         if (pose == Pose.Sleeping) { plan.Enqueue(Whole(WakeUp, Pose.Standing)); return; }
         if (pose == Pose.Sitting) { plan.Enqueue(Whole(StandUp, Pose.Standing)); plan.Enqueue(HoldStanding(0.6)); return; }
-        if (!floor.IsBar && (Now() >= edgeLeaveAt || SpanRight() - SpanLeft() < 60)) { Enqueue(LeaveEdgeSequence()); return; }
+        if (LaserOn)
+        {
+            Segment wait = HoldStanding(0.2);
+            wait.ApproachEnd = true;
+            plan.Enqueue(wait);
+            return;
+        }
+        if (!floor.IsBar && !InScene() && (Now() >= edgeLeaveAt || SpanRight() - SpanLeft() < 60)) { Enqueue(LeaveEdgeSequence()); return; }
         int w = random.Next(100);
         if (w < 72) Enqueue(Go(Walk, PickTarget(300, 1800)));
         else if (w < 80) Enqueue(Go(Trot, PickTarget(600, 2200)));
@@ -727,6 +744,21 @@ sealed partial class CatWindow : Form
             plan.Enqueue(HoldStanding(1));
         }
         if (w >= 92 && w < 98 && random.Next(2) == 0) facingRight = !facingRight;
+    }
+
+    bool MenuOpen() { return tray != null && tray.MenuOpen; }
+
+    void OpenMenu()
+    {
+        if (tray == null || mode != Mode.OnFloor) return;
+        if (game == null && !current.Asleep && pending == null && (IsFree() || current.Hold && pose == Pose.Sitting))
+        {
+            if (pose == Pose.Sitting && current.Hold) current.Duration = Math.Max(current.Duration, segmentTime + 6);
+            else Defer(delegate { return new List<Segment> { HoldStanding(6) }; });
+        }
+        IntPtr previous = Native.GetForegroundWindow();
+        Native.SetForegroundWindow(Handle);
+        tray.ShowMenu(Cursor.Position, delegate { if (Native.GetForegroundWindow() == Handle) Native.SetForegroundWindow(previous); });
     }
 
     void Clicked()
@@ -787,7 +819,8 @@ sealed partial class CatWindow : Form
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.InterpolationMode = InterpolationMode.HighQualityBilinear;
                 g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                if (mode == Mode.OnFloor)
+                if (InBox()) DrawBoxShadows(g);
+                else if (mode == Mode.OnFloor)
                 {
                     double lift = Math.Max(0, -(b.Dy + b.H));
                     int shadowAlpha = (int)(85 * Math.Max(0.35, 1 - lift / 70));
@@ -889,8 +922,31 @@ sealed partial class CatWindow : Form
         }
     }
 
+    readonly Dictionary<string, Bitmap> bubbles = new Dictionary<string, Bitmap>();
+
+    Bitmap BubbleImage(string text)
+    {
+        string name = text.StartsWith("F") ? "bubble_hiss.png" : text.StartsWith("G") ? "bubble_grr.png" : "bubble_meow.png";
+        Bitmap b;
+        if (bubbles.TryGetValue(name, out b)) return b;
+        b = ToyWindow.Still(name);
+        bubbles[name] = b;
+        return b;
+    }
+
     void DrawBubble(Graphics g, int headX, int headY, string text)
     {
+        Bitmap image = BubbleImage(text);
+        if (image != null)
+        {
+            float w = image.Width / 2f, h = image.Height / 2f;
+            float left = Math.Max(4, Math.Min(canvasWidth - w - 4, headX + (facingRight ? 12 : -12) - w / 2));
+            float top = Math.Max(4, headY - 2 - h);
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.DrawImage(image, left, top, w, h);
+            return;
+        }
         g.SmoothingMode = SmoothingMode.AntiAlias;
         bool shout = text.StartsWith("F");
         using (GraphicsPath textPath = new GraphicsPath())
@@ -1032,7 +1088,10 @@ static class Native
     [DllImport("user32.dll")] public static extern bool UpdateLayeredWindow(IntPtr hwnd, IntPtr hdcDst, ref POINT pptDst, ref SIZE psize, IntPtr hdcSrc, ref POINT pprSrc, int crKey, ref BLENDFUNCTION pblend, int dwFlags);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int cmd);
+    [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hWnd, int index);
+    [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr hWnd, int index, int value);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT r);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, StringBuilder name, int max);
 }

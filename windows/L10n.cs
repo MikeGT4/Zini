@@ -21,7 +21,15 @@ static class L10n
     public static string Sound { get { return T("Sound", "Ton", "Sonido"); } }
     public static string CheckForUpdates { get { return T("Check for updates", "Nach Updates suchen", "Buscar actualizaciones"); } }
     public static string UpToDate { get { return T("Zini is up to date.", "Zini ist aktuell.", "Zini está actualizado."); } }
-    public static string Play { get { return T("Play now", "Jetzt spielen", "Jugar ahora"); } }
+    public static string PlayMenu { get { return T("Play", "Spielen", "Jugar"); } }
+    public static string Yarn { get { return T("Ball of yarn", "Wollknäuel", "Ovillo de lana"); } }
+    public static string MouseToy { get { return T("Toy mouse", "Maus", "Ratón de juguete"); } }
+    public static string Laser { get { return T("Laser pointer", "Laserpointer", "Puntero láser"); } }
+    public static string Butterfly { get { return T("Butterfly", "Schmetterling", "Mariposa"); } }
+    public static string CardboardBox { get { return T("Cardboard box (on the taskbar)", "Karton (auf der Taskleiste)", "Caja de cartón (en la barra de tareas)"); } }
+    public static string Cup { get { return T("Cup (on a window)", "Tasse (auf einem Fenster)", "Taza (sobre una ventana)"); } }
+    public static string Surprise { get { return T("Surprise me", "Überraschung", "Sorpréndeme"); } }
+    public static string Feed { get { return T("Feed Zini", "Füttern", "Dar de comer"); } }
     public static string InstallQuestion { get { return T("Install Zini? He is copied to your programs folder and added to the Start menu, from where you can pin him to the taskbar. Choose No to just run him from here.", "Zini installieren? Er wird in deinen Programme-Ordner kopiert und ins Startmenü eingetragen, von dort kannst du ihn an die Taskleiste anheften. Mit Nein läuft er einfach von hier.", "¿Instalar Zini? Se copia a tu carpeta de programas y se añade al menú Inicio, desde donde puedes anclarlo a la barra de tareas. Con No se ejecuta simplemente desde aquí."); } }
     public static string Quit { get { return T("Quit", "Beenden", "Salir"); } }
     public static string Off { get { return T("Zini (off)", "Zini (aus)", "Zini (desactivado)"); } }

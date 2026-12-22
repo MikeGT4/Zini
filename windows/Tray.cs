@@ -13,8 +13,8 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Zini")]
 [assembly: AssemblyCompany("Digitalroots")]
 [assembly: AssemblyCopyright("© 2026 Mike Pollow, Digitalroots")]
-[assembly: AssemblyVersion("1.2.2.0")]
-[assembly: AssemblyFileVersion("1.2.2.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyFileVersion("1.4.0.0")]
 
 sealed class Tray : IDisposable
 {
@@ -22,7 +22,7 @@ sealed class Tray : IDisposable
 
     readonly NotifyIcon icon = new NotifyIcon();
     readonly ToolStripMenuItem toggleItem, startItem, updateItem, soundItem;
-    readonly ToolStripSeparator updateSeparator = new ToolStripSeparator();
+    readonly CatMenu menu = new CatMenu();
     readonly Settings settings;
     readonly Action<bool> setEnabled;
     readonly SynchronizationContext ui;
@@ -31,26 +31,42 @@ sealed class Tray : IDisposable
     readonly Action quit;
     bool installing;
 
-    public Tray(Settings settings, Action<bool> setEnabled, Action quit, Action play)
+    public Tray(Settings settings, Action<bool> setEnabled, Action quit, Action<Game?> choose, Func<bool> laserOn, Func<Game, bool> canStart)
     {
         this.settings = settings;
         this.setEnabled = setEnabled;
         this.quit = quit;
         ui = SynchronizationContext.Current;
-        toggleItem = new ToolStripMenuItem("", null, delegate { SetEnabled(!settings.Enabled); });
-        startItem = new ToolStripMenuItem(L10n.StartWithWindows, null, delegate { SetStartWithWindows(!settings.StartWithWindows); });
-        updateItem = new ToolStripMenuItem("", null, delegate { InstallUpdate(); });
-        ContextMenuStrip menu = new ContextMenuStrip();
-        menu.Items.Add(toggleItem);
-        menu.Items.Add(new ToolStripMenuItem(L10n.Play, null, delegate { play(); }));
-        soundItem = new ToolStripMenuItem(L10n.Sound, null, delegate { settings.Sound = !settings.Sound; Save(); Refresh(); });
-        menu.Items.Add(soundItem);
-        menu.Items.Add(startItem);
-        menu.Items.Add(new ToolStripMenuItem(L10n.CheckForUpdates, null, delegate { CheckForUpdate(true); }));
-        menu.Items.Add(updateSeparator);
-        menu.Items.Add(updateItem);
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(new ToolStripMenuItem(L10n.Quit, null, delegate { quit(); }));
+        toggleItem = MenuLook.Item(MenuIcon.Sleep, "", delegate { SetEnabled(!settings.Enabled); });
+        startItem = MenuLook.Item(MenuIcon.Paw, L10n.StartWithWindows, delegate { SetStartWithWindows(!settings.StartWithWindows); });
+        soundItem = MenuLook.Item(MenuIcon.Paw, L10n.Sound, delegate { settings.Sound = !settings.Sound; Save(); Refresh(); });
+        updateItem = MenuLook.Item(MenuIcon.Install, "", delegate { InstallUpdate(); });
+        ToolStripMenuItem playMenu = MenuLook.Item(MenuIcon.Play, L10n.PlayMenu, null);
+        ToolStripMenuItem laserItem = MenuLook.Item(MenuIcon.Laser, L10n.Laser, delegate { choose(Game.Laser); });
+        ToolStripMenuItem butterflyItem = MenuLook.Item(MenuIcon.Butterfly, L10n.Butterfly, delegate { choose(Game.Butterfly); });
+        ToolStripMenuItem boxItem = MenuLook.Item(MenuIcon.Box, L10n.CardboardBox, delegate { choose(Game.Box); });
+        ToolStripMenuItem cupItem = MenuLook.Item(MenuIcon.Cup, L10n.Cup, delegate { choose(Game.Cup); });
+        ToolStripMenuItem feedItem = MenuLook.Item(MenuIcon.Feed, L10n.Feed, delegate { choose(Game.Feed); });
+        MenuLook.Dress(playMenu.DropDown);
+        playMenu.DropDownItems.AddRange(new ToolStripItem[]
+        {
+            MenuLook.Item(MenuIcon.Yarn, L10n.Yarn, delegate { choose(Game.YarnRollIn); }), MenuLook.Item(MenuIcon.Mouse, L10n.MouseToy, delegate { choose(Game.Mouse); }),
+            butterflyItem, laserItem, boxItem, cupItem, MenuLook.Divider(), MenuLook.Item(MenuIcon.Surprise, L10n.Surprise, delegate { choose(null); })
+        });
+        menu.Opening += delegate
+        {
+            laserItem.Checked = laserOn();
+            playMenu.Enabled = feedItem.Enabled = canStart(Game.Feed);
+            butterflyItem.Enabled = canStart(Game.Butterfly);
+            boxItem.Enabled = canStart(Game.Box);
+            cupItem.Enabled = canStart(Game.Cup);
+        };
+        menu.Items.AddRange(new ToolStripItem[]
+        {
+            playMenu, feedItem, MenuLook.Divider(), soundItem, startItem,
+            MenuLook.Item(MenuIcon.Update, L10n.CheckForUpdates, delegate { CheckForUpdate(true); }), updateItem, MenuLook.Divider(),
+            toggleItem, MenuLook.Item(MenuIcon.Quit, L10n.Quit, quit)
+        });
         icon.ContextMenuStrip = menu;
         plainIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         badgeIcon = WithBadge(plainIcon);
@@ -66,6 +82,16 @@ sealed class Tray : IDisposable
         updateTimer.Tick += delegate { CheckForUpdate(); };
         updateTimer.Start();
         CheckForUpdate();
+    }
+
+    public bool MenuOpen { get { return menu.Visible; } }
+
+    public void ShowMenu(Point at, Action closed)
+    {
+        ToolStripDropDownClosedEventHandler once = null;
+        once = delegate { menu.Closed -= once; ui.Post(delegate { closed(); }, null); };
+        menu.Closed += once;
+        menu.Show(at, ToolStripDropDownDirection.AboveRight);
     }
 
     public void SetEnabled(bool enabled)
@@ -141,7 +167,7 @@ sealed class Tray : IDisposable
 
     void ShowUpdate(string tag)
     {
-        updateItem.Visible = updateSeparator.Visible = tag != null;
+        updateItem.Visible = tag != null;
         if (tag != null) updateItem.Text = L10n.InstallUpdate(tag);
         icon.Icon = tag != null ? badgeIcon : plainIcon;
     }
@@ -218,5 +244,6 @@ sealed class Tray : IDisposable
         updateTimer.Stop();
         icon.Visible = false;
         icon.Dispose();
+        menu.Dispose();
     }
 }

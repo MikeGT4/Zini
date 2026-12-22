@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 
-enum GamePhase { None, Arriving, Approaching, Leaving, MouseChase }
+enum GamePhase { None, Arriving, Approaching, Leaving, MouseChase, Laser }
 
 sealed partial class CatWindow
 {
@@ -30,6 +30,7 @@ sealed partial class CatWindow
     {
         if (toy == null) return PounceDistance;
         double ahead = (toy.X - x) * (facingRight ? 1 : -1);
+        if (toy.Kind == ToyKind.Laser) return Math.Max(0, Math.Min(110, ahead - LaserPaws));
         return Math.Max(0, Math.Min(110, ahead - LandBefore));
     }
 
@@ -98,6 +99,8 @@ sealed partial class CatWindow
     {
         if (toy == null) return;
         toy.Tick(dt, workArea, edges);
+        SceneTick();
+        if (toy == null) return;
         if (toy.State == ToyState.Gone) EndGame();
     }
 
@@ -105,6 +108,11 @@ sealed partial class CatWindow
     {
         if (game == null)
         {
+            if (Now() >= cupAt && IsFree() && !current.Asleep && mode == Mode.OnFloor)
+            {
+                cupAt = double.PositiveInfinity;
+                if (CanStart(Game.Cup)) { StartGame(Game.Cup); return; }
+            }
             if (playtime.Due(Now()) && IsFree() && !current.Asleep && mode == Mode.OnFloor) StartGame(NextGame());
             return;
         }
@@ -118,6 +126,8 @@ sealed partial class CatWindow
             }
             return;
         }
+        if (game.Value == Game.Laser) { LaserStep(); return; }
+        if (InScene()) { SceneStep(); return; }
         Toy t = toy;
         if (t == null) { EndGame(); return; }
         if (gamePhase == GamePhase.Arriving)
@@ -160,11 +170,9 @@ sealed partial class CatWindow
 
     Game NextGame()
     {
-        Game pick = Playtime.Pick(random);
-        if (lastGame == null) return pick;
-        if (lastGame.Value == Game.Mouse) return Game.Feed;
-        if (lastGame.Value != Game.Feed) return Game.Mouse;
-        return pick == Game.Mouse ? (Game)random.Next(3) : pick;
+        Game next = Playtime.Next(lastGame, lastCritter, random);
+        if (CanStart(next)) return next;
+        return next == Game.Butterfly ? Game.Mouse : Game.YarnFound;
     }
 
     public void PlayNow()
@@ -178,7 +186,9 @@ sealed partial class CatWindow
     void StartGame(Game g)
     {
         game = g;
-        lastGame = g;
+        if (g != Game.Cup) lastGame = g;
+        if (Playtime.IsCritter(g)) lastCritter = g;
+        if (InScene()) { StartScene(g); return; }
         Game picked = g;
         double dropX = double.NaN;
         if (picked == Game.YarnDrop)
@@ -192,7 +202,17 @@ sealed partial class CatWindow
             }
             if (double.IsNaN(dropX)) picked = Game.YarnFound;
         }
-        if (picked == Game.Feed)
+        if (picked == Game.Laser)
+        {
+            toy = new Toy(ToyKind.Laser, Math.Max(SpanLeft(), Math.Min(SpanRight(), gameMouse.X)), floor, workArea);
+            gamePhase = GamePhase.Laser;
+            laserEnds = Now() + LaserDuration;
+            pouncedOnToy = false;
+            Segment wait = HoldStanding(0.3);
+            wait.ApproachEnd = true;
+            Defer(delegate { return new List<Segment> { wait }; });
+        }
+        else if (picked == Game.Feed)
         {
             fed = false;
             gamePhase = GamePhase.None;
@@ -320,6 +340,12 @@ sealed partial class CatWindow
     void SwatHit()
     {
         Toy t = toy;
+        if (t != null && t.Kind == ToyKind.Laser)
+        {
+            if (Math.Abs(t.X - x) < 160 && random.NextDouble() < 0.6) t.SlipAway(random.Next(2) == 0 ? 1 : -1);
+            return;
+        }
+        if (t != null && t.Kind == ToyKind.Cup) { PushCup(t); return; }
         if (t == null || t.Kind != ToyKind.Yarn || (t.State != ToyState.Resting && t.State != ToyState.Rolling)) return;
         double ahead = (t.X - x) * Dir();
         if (ahead <= (current.HitsOnLanding ? 45 : 40) || ahead >= SwatReach + 20 || Math.Abs(t.Y - y) >= 2) return;
@@ -358,7 +384,7 @@ sealed partial class CatWindow
         return 1;
     }
 
-    bool ToyChaseOver() { return segmentTime >= current.Duration || toy == null || toy.State == ToyState.Gone || x <= SpanLeft() + 1 || x >= SpanRight() - 1; }
+    bool ToyChaseOver() { return segmentTime >= current.Duration || toy == null || toy.State == ToyState.Gone || (toy.Kind == ToyKind.Laser && Math.Abs(toy.X - x) < LaserNear) || x <= SpanLeft() + 1 || x >= SpanRight() - 1; }
 
     bool Hovering()
     {
@@ -376,11 +402,16 @@ sealed partial class CatWindow
         return l;
     }
 
-    List<Segment> FeedSequence()
+    List<Segment> FeedSequence() { return FeedSequence(pose == Pose.Sitting); }
+
+    List<Segment> FeedSequence(bool sitting)
     {
         Segment serve = Marked(HoldStanding(0.5));
         serve.PlacesBowl = true;
-        return new List<Segment> { Marked(Whole(StandUp, Pose.Standing)), serve, Marked(Whole(Eat, Pose.Standing)), Marked(Whole(Eat, Pose.Standing)), Marked(HoldStanding(0.8)) };
+        List<Segment> l = new List<Segment>();
+        if (sitting) l.Add(Marked(Whole(StandUp, Pose.Standing)));
+        l.AddRange(new List<Segment> { serve, Marked(Whole(Eat, Pose.Standing)), Marked(Whole(Eat, Pose.Standing)), Marked(HoldStanding(0.8)) });
+        return l;
     }
 
     void ClickToy(Point p)
@@ -401,7 +432,8 @@ sealed partial class CatWindow
 
     void AbortGame()
     {
-        if (game != null && game.Value == Game.Feed) { EndGame(); return; }
+        if (game != null && (game.Value == Game.Feed || game.Value == Game.Laser)) { EndGame(); return; }
+        if (InScene()) { if (stage != SceneStage.Leaving) LeaveScene(); return; }
         if (toy == null) return;
         if (toy.Kind == ToyKind.Yarn) SendAway(toy);
         gamePhase = GamePhase.Leaving;
@@ -412,12 +444,130 @@ sealed partial class CatWindow
         toy = null;
         game = null;
         gamePhase = GamePhase.None;
+        stage = SceneStage.None;
         hitsLeft = 0;
         approachTries = 0;
         mouseFled = false;
         pouncedOnToy = false;
         fed = false;
         playtime.Schedule(Now(), random);
+    }
+}
+
+sealed partial class CatWindow
+{
+    const double LaserDuration = 60, LaserNear = 160, LaserFast = 400, LaserPaws = 40;
+    double lastDt, laserEnds;
+
+    public bool LaserOn { get { return game != null && game.Value == Game.Laser; } }
+
+    public void Choose(Game? g)
+    {
+        if (mode != Mode.OnFloor || !enabled || current.Clip == JumpOff || InBox()) return;
+        if (g != null && g.Value >= Game.Butterfly && !CanStart(g.Value)) return;
+        if (g == Game.Laser && LaserOn) { StopLaser(); return; }
+        bool wasFeeding = current.Feed;
+        if (game != null) EndGame();
+        List<Segment> wake = new List<Segment>();
+        if (current.Asleep || current.EndPose == Pose.Sleeping) { wake.Add(Whole(WakeUp, Pose.Standing)); wake.Add(HoldStanding(0.3)); }
+        else if (current.EndPose == Pose.Sitting) wake.Add(Whole(StandUp, Pose.Standing));
+        else if (wasFeeding) wake.Add(HoldStanding(0.2));
+        if (g == null)
+        {
+            playtime.NextAt = Now();
+            if (wake.Count > 0) Replace(wake);
+            return;
+        }
+        if (g.Value == Game.Feed)
+        {
+            game = Game.Feed;
+            lastGame = Game.Feed;
+            fed = true;
+            gamePhase = GamePhase.None;
+            if (wake.Count == 0) Defer(FeedSequence);
+            else
+            {
+                List<Segment> l = wake.ConvertAll(Marked);
+                l.AddRange(FeedSequence(false));
+                Replace(l);
+            }
+            return;
+        }
+        if (wake.Count > 0) Replace(wake);
+        StartGame(g.Value);
+    }
+
+    void StopLaser()
+    {
+        toy = null;
+        game = Game.Feed;
+        lastGame = Game.Feed;
+        fed = true;
+        gamePhase = GamePhase.None;
+        List<Segment> l = new List<Segment> { Facing(HoldStanding(0.6), -1), Facing(HoldStanding(0.6), 1), Whole(SitDown, Pose.Sitting), HoldSitting(1.5) }.ConvertAll(Marked);
+        l.AddRange(FeedSequence(true));
+        Replace(l);
+    }
+
+    void LaserStep()
+    {
+        Toy t = toy;
+        if (t == null || t.Kind != ToyKind.Laser) return;
+        t.Floor = floor;
+        t.Y = floor.IsBar ? workArea.Bottom + 1 : floor.Y;
+        t.Aim(gameMouse.X, SpanLeft(), SpanRight(), lastDt);
+        t.Raise(gameMouse.Y, floor.IsBar ? workArea.Bottom : floor.Y);
+        if (Now() >= laserEnds) { StopLaser(); return; }
+        if (current.ApproachEnd) Replace(LaserDecision(t));
+    }
+
+    List<Segment> LaserDecision(Toy t)
+    {
+        int facing = t.X >= x ? 1 : -1;
+        double d = Math.Abs(t.X - x);
+        Segment end = HoldStanding(0.3);
+        end.ApproachEnd = true;
+        if (Math.Abs(t.Vx) > LaserFast && d > LaserNear)
+        {
+            Segment run = Whole(CrouchRun, Pose.Standing); run.Facing = facing; run.Moving = true;
+            Segment chase = new Segment { Clip = Trot, From = ClipData.LoopFrom[Trot], To = ClipData.LoopTo[Trot], Loop = true, Speed = TrotSpeed, Facing = facing, Moving = true, FollowsToy = true, Duration = 6, EndPose = Pose.Standing };
+            Segment leap = Whole(RunPounce, Pose.Standing); leap.HitsOnLanding = true;
+            return new List<Segment> { Facing(HoldStanding(0.2), facing), Crouch(facing), run, chase, leap, end };
+        }
+        if (d > 30 && d < 140)
+        {
+            List<Segment> swats = new List<Segment> { Facing(HoldStanding(0.2), facing) };
+            int n = 1 + random.Next(3);
+            for (int k = 0; k < n; k++) swats.Add(Whole(Swat, Pose.Standing));
+            swats.Add(end);
+            return swats;
+        }
+        if (d <= 30)
+        {
+            Segment hop = Whole(Pounce, Pose.Standing); hop.Facing = facing; hop.HitsOnLanding = true;
+            return new List<Segment> { Facing(HoldStanding(0.2), facing), hop, end };
+        }
+        List<Segment> l = new List<Segment>();
+        if (d > StalkFrom)
+        {
+            l.AddRange(GoShort(d > 900 ? Trot : Walk, t.X - facing * StalkStop));
+            l.Add(end);
+            return l;
+        }
+        if (random.NextDouble() < 0.35)
+        {
+            l.Add(Facing(HoldStanding(0.4), facing));
+            l.Add(Crouch(facing));
+            l.Add(Facing(HoldCrouch(0.6), facing));
+            if (d > 200) l.AddRange(GoShort(Sneak, t.X - facing * SneakStop));
+            l.Add(new Segment { Clip = Pounce, From = CrouchEnd, To = Count(Pounce), Facing = facing, HitsOnLanding = true, EndPose = Pose.Standing });
+            l.Add(end);
+            return l;
+        }
+        l.AddRange(GoShort(d > 300 ? Trot : Walk, t.X - facing * Paws));
+        l.Add(Whole(Swat, Pose.Standing));
+        l.Add(end);
+        return l;
     }
 }
 
@@ -460,11 +610,12 @@ sealed partial class CatWindow
             filmTrace.AutoFlush = true;
         }
         string order = System.IO.Path.Combine(dir, "cmd.txt");
-        if (System.IO.File.Exists(order) && mode == Mode.OnFloor)
+        if (System.IO.File.Exists(order) && mode != Mode.Falling)
         {
             string word = "";
             try { word = System.IO.File.ReadAllText(order).Trim(); System.IO.File.Delete(order); } catch (Exception) { }
-            Game? wanted = word == "yarn" ? Game.YarnRollIn : word == "found" ? Game.YarnFound : word == "drop" ? Game.YarnDrop : word == "mouse" ? Game.Mouse : word == "feed" ? Game.Feed : (Game?)null;
+            Game? wanted = word == "yarn" ? Game.YarnRollIn : word == "found" ? Game.YarnFound : word == "drop" ? Game.YarnDrop : word == "mouse" ? Game.Mouse : word == "feed" ? Game.Feed : word == "laser" ? Game.Laser : word == "butterfly" ? Game.Butterfly : word == "cup" ? Game.Cup : word == "box" ? Game.Box : (Game?)null;
+            ProbeScene(word);
             if (wanted != null)
             {
                 if (game != null) AbortGame();
@@ -473,6 +624,7 @@ sealed partial class CatWindow
             }
             else if (word == "nap") Replace(FallAsleepSequence());
         }
+        ProbePicture(dir);
         filmTrace.WriteLine((int)x + "\t" + (int)y + "\t" + ClipData.Names[current.Clip] + "\t" + mode + "\t" + (game.HasValue ? game.Value.ToString() : "-") + "\t" + (current.Asleep ? 1 : 0) + "\t" + (facingRight ? 1 : 0));
     }
 }

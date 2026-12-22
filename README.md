@@ -6,11 +6,13 @@
 
 https://github.com/user-attachments/assets/a19f3be7-b0af-4b71-902e-3d4d94bb7831
 
-A Siamese cat who lives on your taskbar or your Dock, on Windows and on the Mac.
+A Siamese cat who lives on your taskbar or your Dock.
 
 He walks, chases your pointer, plays with yarn or a little mouse, begs for food and naps when the mouse rests.
 
-Drop him onto a window, and he strolls along its top edge and jumps back down.
+Drop him onto a window, and he strolls along its edge.
+
+On Windows, a butterfly lands on his nose, and a right-click on him opens his menu.
 
 ## Download
 
@@ -18,6 +20,6 @@ Windows 10 and 11: [Zini.exe](https://github.com/MikeGT4/Zini/releases/latest/do
 
 On the Mac, Zini comes through the Mac App Store.
 
-An icon next to the clock or in the menu bar turns him on and off. Once a day he asks GitHub for a new version and sends nothing else ([PRIVACY.md](PRIVACY.md)), and a dot on the icon means one click installs it.
+Once a day he asks GitHub for a new version and sends nothing else ([PRIVACY.md](PRIVACY.md)), and a dot on his icon by the clock means one click installs it.
 
 MIT, © 2026 Mike Pollow, [Digitalroots](https://www.digitalroots.de/en/)

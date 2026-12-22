@@ -6,11 +6,13 @@
 
 https://github.com/user-attachments/assets/b591675d-86d2-47aa-a606-9850b85e68f9
 
-Eine Siamkatze, die auf deiner Taskleiste oder deinem Dock wohnt, unter Windows und auf dem Mac.
+Eine Siamkatze, die auf deiner Taskleiste oder deinem Dock wohnt.
 
 Zini läuft, jagt deinen Mauszeiger, spielt mit einem Wollknäuel oder einer kleinen Maus, bettelt um Futter und schläft, wenn die Maus ruht.
 
-Setz ihn auf ein Fenster, und er spaziert auf der Oberkante entlang und springt wieder hinunter.
+Setz ihn auf ein Fenster, und er spaziert auf der Oberkante entlang.
+
+Unter Windows landet ein Schmetterling auf seiner Nase, und ein Rechtsklick auf ihn öffnet sein Menü.
 
 ## Download
 
@@ -18,6 +20,6 @@ Windows 10 und 11: [Zini.exe](https://github.com/MikeGT4/Zini/releases/latest/do
 
 Auf dem Mac kommt Zini über den Mac App Store.
 
-Ein Symbol neben der Uhr oder in der Menüleiste schaltet ihn an und aus. Einmal am Tag fragt er bei GitHub nach einer neuen Version und sendet sonst nichts ([PRIVACY.md](PRIVACY.md)), und ein Punkt am Symbol heißt, dass ein Klick sie installiert.
+Einmal am Tag fragt er bei GitHub nach einer neuen Version und sendet sonst nichts ([PRIVACY.md](PRIVACY.md)), und ein Punkt an seinem Symbol neben der Uhr heißt, dass ein Klick sie installiert.
 
 MIT, © 2026 Mike Pollow, [Digitalroots](https://www.digitalroots.de/)
