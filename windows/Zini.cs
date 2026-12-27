@@ -271,11 +271,12 @@ sealed partial class CatWindow : Form
             using (Stream s = asm.GetManifestResourceStream(ClipData.Names[c] + ".png"))
             using (Bitmap atlas = new Bitmap(s))
             {
+                BitmapData sheet = atlas.LockBits(new Rectangle(0, 0, atlas.Width, atlas.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
                 for (int i = 0; i < frames.Length; i++)
                 {
                     int k = i * 6;
                     Frame b = new Frame { Dx = d[k + 4], Dy = d[k + 5], W = d[k + 2], H = d[k + 3] };
-                    b.Right = Cut(atlas, new Rectangle(d[k], d[k + 1], b.W, b.H));
+                    b.Right = Cut(sheet, new Rectangle(d[k], d[k + 1], b.W, b.H));
                     frames[i] = b;
                     if (c == MouseRun || c == ButterflyFly)
                     {
@@ -287,6 +288,7 @@ sealed partial class CatWindow : Form
                     high = Math.Max(high, -b.Dy);
                     low = Math.Max(low, b.Dy + b.H);
                 }
+                atlas.UnlockBits(sheet);
             }
             clips.Add(frames);
         }
@@ -298,14 +300,17 @@ sealed partial class CatWindow : Form
         canvas = new Bitmap(canvasWidth, canvasHeight, PixelFormat.Format32bppArgb);
     }
 
-    static Bitmap Cut(Bitmap atlas, Rectangle part)
+    static Bitmap Cut(BitmapData sheet, Rectangle part)
     {
         Bitmap piece = new Bitmap(part.Width, part.Height, PixelFormat.Format32bppPArgb);
-        using (Graphics g = Graphics.FromImage(piece))
+        BitmapData target = piece.LockBits(new Rectangle(0, 0, part.Width, part.Height), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
+        byte[] row = new byte[part.Width * 4];
+        for (int line = 0; line < part.Height; line++)
         {
-            g.CompositingMode = CompositingMode.SourceCopy;
-            g.DrawImage(atlas, new Rectangle(0, 0, part.Width, part.Height), part, GraphicsUnit.Pixel);
+            Marshal.Copy(IntPtr.Add(sheet.Scan0, (part.Y + line) * sheet.Stride + part.X * 4), row, 0, row.Length);
+            Marshal.Copy(row, 0, IntPtr.Add(target.Scan0, line * target.Stride), row.Length);
         }
+        piece.UnlockBits(target);
         return piece;
     }
 

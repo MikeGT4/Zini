@@ -1,8 +1,10 @@
 # Changelog
 
-**1.5.0:** Zini moves far more smoothly, with twice as many frames and steps that follow your monitor. The update dot disappears once he is up to date.
+**1.5.1:** Zini no longer skips a step while he walks, starts within a second, and shows his face in the menu again.
 
-**1.4.0:** On Windows, a butterfly, a cardboard box and a cup keep Zini busy, and he chases a laser pointer. A right-click opens his new menu.
+**1.5.0:** Zini moves far more smoothly, with twice as many frames, and the update dot disappears once he is up to date.
+
+**1.4.0:** On Windows, a butterfly, a cardboard box and a cup keep Zini busy, and he chases a laser pointer.
 
 **1.2.2:** Zini eats with his head above the bowl. The Mac version now comes through the Mac App Store.
 

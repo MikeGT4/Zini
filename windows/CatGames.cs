@@ -13,7 +13,7 @@ sealed partial class CatWindow
     bool fed;
     const double ChaseMin = 4, ChaseMax = 8, ChasePauseMin = 180, ChasePauseMax = 300;
     const int CrouchEnd = 33;
-    const double SwatHitFrame = 50, SwatReach = 120, SwatMin = 52, Paws = 82, StepLength = 48, YarnIdleLimit = 20;
+    const double SwatHitFrame = 50, SwatReach = 120, SwatMin = 52, Paws = 82, YarnIdleLimit = 20;
 
     Toy toy;
     readonly Playtime playtime = new Playtime();
@@ -23,6 +23,8 @@ sealed partial class CatWindow
     bool mouseFled, pouncedOnToy, swatDone;
     double leapDistance = PounceDistance;
     const double LandBefore = Paws;
+
+    double StepLength { get { return ClipData.Speed[Walk] * (ClipData.LoopFrom[Walk] + Count(Walk) - ClipData.LoopTo[Walk]) / ClipData.Fps[Walk] / 2; } }
 
     bool IsCrouching() { return current.Clip == Pounce && current.Hold; }
 

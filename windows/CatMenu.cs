@@ -125,7 +125,7 @@ static class MenuLook
             case MenuIcon.Cup: b = ToyWindow.Still("cup.png"); break;
             case MenuIcon.Mouse: b = Cut(19, 20); break;
             case MenuIcon.Butterfly: b = Cut(28, 6); break;
-            case MenuIcon.Header: b = Cut(26, 38); break;
+            case MenuIcon.Header: b = Cut(26, 76); break;
         }
         pictures[icon] = b;
         return b;

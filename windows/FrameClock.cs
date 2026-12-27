@@ -38,7 +38,12 @@ sealed class FrameClock
             if (now - last < ShortestStep || Interlocked.CompareExchange(ref queued, 1, 0) != 0) continue;
             last = now;
             try { owner.BeginInvoke((Action)Run); }
-            catch (InvalidOperationException) { return; }
+            catch (InvalidOperationException)
+            {
+                if (owner.IsDisposed) return;
+                Interlocked.Exchange(ref queued, 0);
+                Thread.Sleep((int)IdleStep);
+            }
         }
     }
 
