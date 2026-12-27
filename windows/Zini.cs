@@ -141,7 +141,7 @@ sealed partial class CatWindow : Form
     const int Hang = 9, Release = 10, Fall = 11, Land = 12, JumpOff = 13;
     const double MouseIdleUntilSleep = 180;
     const int SideMargin = 120, HeadRoom = 160;
-    const double JumpOffSpeed = 150, EdgeRefresh = 0.1;
+    const double JumpOffSpeed = 150, EdgeRefresh = 0.1, MouseSampleTime = 0.033;
 
     readonly EventWaitHandle quit, toggleEvent;
     readonly EventWaitHandle updateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Program.UpdateEventName);
@@ -151,18 +151,19 @@ sealed partial class CatWindow : Form
     readonly List<Frame[]> clips = new List<Frame[]>();
     readonly Random random = new Random();
     readonly Queue<Segment> plan = new Queue<Segment>();
-    readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
+    readonly FrameClock frameClock;
     readonly Stopwatch clock = Stopwatch.StartNew();
     SoundPlayer hiss, meow;
     double lastMeow = -MeowPause;
     const double MeowPause = 600;
 
-    Bitmap canvas;
+    Bitmap canvas, mirrored;
+    Frame mirroredFrame;
     int canvasWidth, canvasHeight, anchorX, anchorY, footRoom;
     Rectangle workArea;
-    double x, y, vx, vy, lastTime, segmentTime, mouseIdle, huntPause = 20, checkTime = 99, edgeCheckTime = 99, sleepStart, bubbleUntil;
+    double x, y, vx, vy, lastTime, segmentTime, mouseIdle, mouseSample, huntPause = 20, checkTime = 99, edgeCheckTime = 99, sleepStart, bubbleUntil;
     double edgeLeaveAt, swingAngle, swingSpeed, lastHeldX, pounceDone;
-    const double PounceDistance = 100, PounceTakeoff = 23, PounceLanding = 33;
+    const double PounceDistance = 100, PounceTakeoff = 46, PounceLanding = 66;
     string bubbleText;
     bool facingRight = true, hidden, lapDone, pressed;
     Pose pose = Pose.Standing;
@@ -243,9 +244,8 @@ sealed partial class CatWindow : Form
             enabled = settings.Enabled;
             tray = new Tray(settings, SetEnabled, delegate { quit.Set(); }, Choose, delegate { return LaserOn; }, delegate(Game g) { return enabled && CanStart(g) && !InBox() && current.Clip != JumpOff; });
         }
-        timer.Interval = 33;
-        timer.Tick += delegate { Tick(); };
-        timer.Start();
+        CreateHandle();
+        frameClock = new FrameClock(this, Tick);
     }
 
     protected override CreateParams CreateParams
@@ -275,11 +275,14 @@ sealed partial class CatWindow : Form
                 {
                     int k = i * 6;
                     Frame b = new Frame { Dx = d[k + 4], Dy = d[k + 5], W = d[k + 2], H = d[k + 3] };
-                    b.Right = atlas.Clone(new Rectangle(d[k], d[k + 1], b.W, b.H), PixelFormat.Format32bppArgb);
-                    b.Left = (Bitmap)b.Right.Clone();
-                    b.Left.RotateFlip(RotateFlipType.RotateNoneFlipX);
+                    b.Right = Cut(atlas, new Rectangle(d[k], d[k + 1], b.W, b.H));
                     frames[i] = b;
-                    if (c == MouseRun || c == ButterflyFly) continue;
+                    if (c == MouseRun || c == ButterflyFly)
+                    {
+                        b.Left = (Bitmap)b.Right.Clone();
+                        b.Left.RotateFlip(RotateFlipType.RotateNoneFlipX);
+                        continue;
+                    }
                     half = Math.Max(half, Math.Max(-b.Dx, b.Dx + b.W));
                     high = Math.Max(high, -b.Dy);
                     low = Math.Max(low, b.Dy + b.H);
@@ -293,6 +296,17 @@ sealed partial class CatWindow : Form
         anchorX = canvasWidth / 2;
         anchorY = canvasHeight - footRoom;
         canvas = new Bitmap(canvasWidth, canvasHeight, PixelFormat.Format32bppArgb);
+    }
+
+    static Bitmap Cut(Bitmap atlas, Rectangle part)
+    {
+        Bitmap piece = new Bitmap(part.Width, part.Height, PixelFormat.Format32bppPArgb);
+        using (Graphics g = Graphics.FromImage(piece))
+        {
+            g.CompositingMode = CompositingMode.SourceCopy;
+            g.DrawImage(atlas, new Rectangle(0, 0, part.Width, part.Height), part, GraphicsUnit.Pixel);
+        }
+        return piece;
     }
 
     double BarY() { return workArea.Bottom + 1; }
@@ -324,6 +338,7 @@ sealed partial class CatWindow : Form
             else SetEnabled(!enabled);
         }
         if (updateEvent.WaitOne(0) && tray != null) tray.InstallUpdate();
+        frameClock.Idle = !enabled || hidden;
         if (!enabled) return;
         double now = Now();
         double dt = Math.Min(0.1, now - lastTime);
@@ -347,8 +362,14 @@ sealed partial class CatWindow : Form
         if (hidden) { toyWindow.Show(null, 0, Point.Empty); return; }
 
         Point mouse = MousePoint();
-        bool mouseMoved = Math.Abs(mouse.X - lastMouse.X) + Math.Abs(mouse.Y - lastMouse.Y) > 2;
-        lastMouse = mouse;
+        bool mouseMoved = false;
+        mouseSample += dt;
+        if (mouseSample >= MouseSampleTime)
+        {
+            mouseSample = 0;
+            mouseMoved = Math.Abs(mouse.X - lastMouse.X) + Math.Abs(mouse.Y - lastMouse.Y) > 2;
+            lastMouse = mouse;
+        }
         mouseIdle = mouseMoved ? 0 : mouseIdle + dt;
         huntPause -= dt;
         gameMouse = mouse;
@@ -796,6 +817,17 @@ sealed partial class CatWindow : Form
         return clips[current.Clip][current.From + i];
     }
 
+    Bitmap Turned(Frame b)
+    {
+        if (facingRight) return b.Right;
+        if (mirroredFrame == b) return mirrored;
+        if (mirrored != null) mirrored.Dispose();
+        mirrored = (Bitmap)b.Right.Clone();
+        mirrored.RotateFlip(RotateFlipType.RotateNoneFlipX);
+        mirroredFrame = b;
+        return mirrored;
+    }
+
     void Render(double now)
     {
         Frame b = CurrentFrame();
@@ -837,7 +869,7 @@ sealed partial class CatWindow : Form
                     g.TranslateTransform(-px, -py);
                 }
                 int h = breath > 0 ? (int)Math.Round(b.H * (1 + 0.006 * breath)) : b.H;
-                g.DrawImage(facingRight ? b.Right : b.Left, new Rectangle(left, top + b.H - h, b.W, h));
+                g.DrawImage(Turned(b), new Rectangle(left, top + b.H - h, b.W, h));
                 g.Restore(unrotated);
                 int headX = left + (int)(b.W * (facingRight ? 0.78 : 0.22));
                 if (zStep >= 0) DrawZzz(g, headX, top, zStep);
@@ -1060,7 +1092,7 @@ sealed partial class CatWindow : Form
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
-        timer.Stop();
+        frameClock.Stop();
         if (tray != null) tray.Dispose();
         if (memoryDc != IntPtr.Zero)
         {

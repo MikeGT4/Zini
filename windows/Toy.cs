@@ -135,7 +135,8 @@ sealed class Toy
     {
         Slip *= Math.Exp(-dt / SlipFade);
         double target = Math.Max(left, Math.Min(right, pointerX + Slip));
-        Vx = aimed && dt > 0 ? Vx * 0.8 + (target - X) / dt * 0.2 : 0;
+        double keep = Math.Pow(0.8, dt / 0.033);
+        Vx = aimed && dt > 0 ? Vx * keep + (target - X) / dt * (1 - keep) : 0;
         aimed = true;
         X = target;
     }

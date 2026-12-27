@@ -12,8 +12,8 @@ sealed partial class CatWindow
     const double BowlAhead = 73;
     bool fed;
     const double ChaseMin = 4, ChaseMax = 8, ChasePauseMin = 180, ChasePauseMax = 300;
-    const int CrouchEnd = 17;
-    const double SwatHitFrame = 25, SwatReach = 120, SwatMin = 52, Paws = 82, StepLength = 51, YarnIdleLimit = 20;
+    const int CrouchEnd = 33;
+    const double SwatHitFrame = 50, SwatReach = 120, SwatMin = 52, Paws = 82, StepLength = 48, YarnIdleLimit = 20;
 
     Toy toy;
     readonly Playtime playtime = new Playtime();
@@ -85,14 +85,14 @@ sealed partial class CatWindow
         if (current.Clip == Pounce || current.Clip == RunPounce)
         {
             double offset = PounceOffset(frame) * leapDistance / PounceDistance;
-            if (current.Clip == RunPounce && frame < PounceTakeoff - 1) x += Dir() * TrotSpeed * dt;
+            if (current.Clip == RunPounce && frame < PounceTakeoff - 2) x += Dir() * TrotSpeed * dt;
             x += Dir() * (offset - pounceDone);
             pounceDone = offset;
         }
-        else if (current.Clip == CrouchRun) x += Dir() * TrotSpeed * Math.Max(0, Math.Min(1, (frame - 16) / 8)) * dt;
+        else if (current.Clip == CrouchRun) x += Dir() * TrotSpeed * Math.Max(0, Math.Min(1, (frame - 32) / 16)) * dt;
         else if (speed > 0) x += Dir() * speed * (current.FollowsMouse ? FollowMouse() : current.FollowsToy ? FollowToy() : 1) * dt;
         if (current.Clip == Swat && !swatDone && frame >= SwatHitFrame) { swatDone = true; SwatHit(); }
-        if (current.HitsOnLanding && !swatDone && frame >= PounceLanding - 1) { swatDone = true; SwatHit(); }
+        if (current.HitsOnLanding && !swatDone && frame >= PounceLanding - 2) { swatDone = true; SwatHit(); }
     }
 
     void TickToy(double dt)

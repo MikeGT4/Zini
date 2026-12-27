@@ -12,7 +12,7 @@ sealed partial class CatWindow
     const int SwatUp = 22, Watching = 23, Nose = 24, BoxIn = 25, BoxPeek = 26, BoxOut = 27, ButterflyFly = 28;
     const double SceneLimit = 90, LeaveLimit = 15, PlayRoom = 240;
     const double NoseX = 56, NoseY = -85, PlayX = 62, PlayY = -132;
-    const int SwatUpHit = 17, BoxDucked = 12, BoxLeap = 10;
+    const int SwatUpHit = 34, BoxDucked = 24, BoxLeap = 20;
     const double BoxAhead = 138, BoxInShift = 137, BoxOutShift = 136, BoxRoom = 420, BoxWalkOn = 320;
 
     SceneStage stage = SceneStage.None;
@@ -264,7 +264,7 @@ sealed partial class CatWindow
     void DrawBoxShadows(Graphics g)
     {
         double box = current.Clip == BoxIn ? BoxAhead : current.Clip == BoxOut ? -BoxOutShift : 0;
-        bool standing = current.Clip == BoxIn && Frame() < 14 || current.Clip == BoxOut && Frame() > 28;
+        bool standing = current.Clip == BoxIn && Frame() < 28 || current.Clip == BoxOut && Frame() > 56;
         using (Brush shadow = new SolidBrush(Color.FromArgb(72, 0, 0, 0)))
         {
             g.FillEllipse(shadow, anchorX + (float)(Dir() * box) - 52, anchorY - 4, 104, 8);
